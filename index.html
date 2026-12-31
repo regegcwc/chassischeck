@@ -1,128 +1,183 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Car Rarity Scanner</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #111; color: #fff; margin: 0; padding: 16px; text-align: center; }
-    video { width: 100%; max-width: 420px; border-radius: 14px; background: #000; }
-    button, input { font-size: 16px; padding: 12px 14px; border-radius: 10px; border: none; margin: 8px 4px; }
-    button { background: #2563eb; color: #fff; font-weight: 700; }
-    input { width: 70%; max-width: 280px; }
-    #card { margin: 14px auto; max-width: 420px; padding: 16px; border-radius: 14px; background: #1f2937; display: none; }
-    #badge { font-size: 28px; font-weight: 900; margin-bottom: 6px; }
-  </style>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Car Rarity Scanner</title>
+<style>
+body { font-family: system-ui, sans-serif; background: #0b0b0e; color: #fff; margin: 0; padding: 16px; text-align: center; }
+video { width: 100%; max-width: 420px; border-radius: 14px; background: #000; }
+button, input { font-size: 16px; padding: 12px 14px; border-radius: 10px; border: none; margin: 6px 4px; }
+button { background: #2563eb; color: #fff; font-weight: 700; }
+#torchBtn { background: #374151; }
+#torchBtn.on { background: #eab308; color: #111; }
+input { width: 66%; max-width: 260px; }
+#status { font-size: 13px; color: #9ca3af; margin: 4px 0 8px; }
+#card { margin: 12px auto; max-width: 420px; padding: 16px; border-radius: 14px; background: #18181f; border: 2px solid #2e2e3a; display: none; text-align: left; }
+#topRow { display: flex; justify-content: space-between; align-items: center; }
+#badge { font-size: 26px; font-weight: 900; }
+#points { font-size: 16px; font-weight: 800; text-align: right; white-space: pre-line; }
+#carName { font-size: 18px; font-weight: 700; margin: 8px 0 6px; }
+#details { font-size: 14px; color: #d1d5db; line-height: 1.5; white-space: pre-line; }
+</style>
 </head>
 <body>
-  <h2>Car Rarity Scanner</h2>
-
-  <div>
-    <input id="keyInput" type="password" placeholder="Paste OpenRouter key once" />
-    <button id="saveKey">Save</button>
-  </div>
-
-  <video id="cam" autoplay playsinline muted></video>
-  <canvas id="snap" hidden></canvas>
-  <div><button id="scanBtn">Identify Car</button></div>
-
-  <div id="card">
-    <div id="badge"></div>
-    <div id="carName"></div>
-    <div id="details"></div>
-  </div>
-
-  <script>
-    // If this model ever gets busy, swap it for "google/gemma-4-26b-a4b-it:free"
-    const MODEL = "nvidia/nemotron-3.5-super-vl:free";
-
-    // Change these numbers or brand lists anytime to match your own rules
-    const RULES = {
-      legendary: { maxBuilt: 500, brands: ["bugatti", "pagani", "koenigsegg"] },
-      mythic:    { maxBuilt: 2500, brands: ["ferrari", "lamborghini", "mclaren"] },
-      veryRare:  { maxBuilt: 15000, brands: ["aston martin", "lotus"] },
-      rare:      { maxBuilt: 60000, brands: ["porsche", "alfa romeo"] }
-    };
-
-    const keyInput = document.getElementById("keyInput");
-    keyInput.value = localStorage.getItem("openrouterKey") || "";
-    document.getElementById("saveKey").onclick = () => {
-      localStorage.setItem("openrouterKey", keyInput.value.trim());
-      alert("Saved on this phone.");
-    };
-
-    const cam = document.getElementById("cam");
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
-      .then(stream => { cam.srcObject = stream; })
-      .catch(() => alert("Camera needs HTTPS and camera permission."));
-
-    function scoreRarity(car) {
-      const make = (car.make || "").toLowerCase();
-      const built = Number(car.estimatedUnitsBuilt) || 999999;
-      if (built <= RULES.legendary.maxBuilt || RULES.legendary.brands.includes(make)) return ["LEGENDARY", "#f59e0b"];
-      if (built <= RULES.mythic.maxBuilt || RULES.mythic.brands.includes(make)) return ["MYTHIC", "#ec4899"];
-      if (built <= RULES.veryRare.maxBuilt || RULES.veryRare.brands.includes(make)) return ["VERY RARE", "#a855f7"];
-      if (built <= RULES.rare.maxBuilt || RULES.rare.brands.includes(make)) return ["RARE", "#38bdf8"];
-      return ["COMMON (skip logging)", "#9ca3af"];
-    }
-
-    document.getElementById("scanBtn").onclick = async () => {
-      const apiKey = localStorage.getItem("openrouterKey");
-      if (!apiKey) return alert("Paste and save your OpenRouter key first.");
-      if (!cam.videoWidth) return alert("Wait for the camera preview to appear first.");
-
-      const badge = document.getElementById("badge");
-      const carName = document.getElementById("carName");
-      const details = document.getElementById("details");
-      document.getElementById("card").style.display = "block";
-      badge.textContent = "CHECKING...";
-      badge.style.color = "#e5e7eb";
-      carName.textContent = "";
-      details.textContent = "";
-
-      const snap = document.getElementById("snap");
-      snap.width = cam.videoWidth;
-      snap.height = cam.videoHeight;
-      snap.getContext("2d").drawImage(cam, 0, 0);
-      const dataUrl = snap.toDataURL("image/jpeg", 0.8);
-
-      const prompt = 'Identify the main car in this photo. Reply with ONLY valid JSON (no markdown fences): {"make":"","model":"","yearRange":"","estimatedUnitsBuilt":0}';
-      try {
-        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${apiKey}`
-          },
-          body: JSON.stringify({
-            model: MODEL,
-            messages: [{
-              role: "user",
-              content: [
-                { type: "text", text: prompt },
-                { type: "image_url", image_url: { url: dataUrl } }
-              ]
-            }]
-          })
-        });
-
-        const data = await res.json();
-        const raw = (data?.choices?.[0]?.message?.content || "{}")
-          .replace(/```json|```/g, "")
-          .trim();
-        const car = JSON.parse(raw);
-        const [label, color] = scoreRarity(car);
-
-        badge.textContent = label;
-        badge.style.color = color;
-        carName.textContent = `${car.yearRange || ""} ${car.make || "Unknown"} ${car.model || "car"}`;
-        details.textContent = `Est. built: ${car.estimatedUnitsBuilt || "unknown"}`;
-      } catch (err) {
-        badge.textContent = "TRY AGAIN";
-        badge.style.color = "#f87171";
-        details.textContent = "Could not read that reply. Aim closer at one car and tap again.";
-      }
-    };
-  </script>
+<h2>Car Rarity Scanner</h2>
+<div>
+<input id="keyInput" type="password" placeholder="Paste OpenRouter key once" />
+<button id="saveKey" type="button">Save</button>
+</div>
+<div id="status"></div>
+<video id="cam" autoplay playsinline muted></video>
+<canvas id="snap" hidden></canvas>
+<div>
+<button id="torchBtn" type="button">Light: OFF</button>
+<button id="scanBtn" type="button">Identify Car</button>
+</div>
+<div id="card">
+<div id="topRow">
+<div id="badge"></div>
+<div id="points"></div>
+</div>
+<div id="carName"></div>
+<div id="details"></div>
+</div>
+<script>
+const API_URL = ["https:", "", "openrouter.ai", "api", "v1", "chat", "completions"].join("/");
+const MODEL = "openrouter/free";
+const CURRENT_YEAR = new Date().getFullYear();
+const PRESTIGE_BRANDS = ["bugatti", "pagani", "koenigsegg", "rimac", "ferrari", "lamborghini", "mclaren", "rolls-royce", "aston martin", "bentley", "lotus", "porsche", "maserati", "alfa romeo", "alpine"];
+const TIERS = [
+{ name: "Common", points: 10, color: "#9ca3af" },
+{ name: "Uncommon", points: 25, color: "#22c55e" },
+{ name: "Rare", points: 75, color: "#3b82f6" },
+{ name: "Very rare", points: 150, color: "#a855f7" },
+{ name: "Mythic", points: 350, color: "#ec4899" },
+{ name: "Legendary", points: 500, color: "#f59e0b" }
+];
+const statusEl = document.getElementById("status");
+const keyInput = document.getElementById("keyInput");
+function updateKeyStatus() {
+const saved = (localStorage.getItem("openrouterKey") || "").trim();
+statusEl.textContent = saved.startsWith("sk-or-") ? "Key saved • Auto Night Boost ready" : "Paste your sk-or-v1-... key above and tap Save";
+}
+keyInput.value = localStorage.getItem("openrouterKey") || "";
+updateKeyStatus();
+document.getElementById("saveKey").onclick = () => {
+localStorage.setItem("openrouterKey", keyInput.value.trim());
+updateKeyStatus();
+};
+const cam = document.getElementById("cam");
+const torchBtn = document.getElementById("torchBtn");
+let videoTrack = null;
+let torchOn = false;
+navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } })
+.then(stream => { cam.srcObject = stream; videoTrack = stream.getVideoTracks()[0] || null; })
+.catch(() => { statusEl.textContent = "Camera blocked — allow camera access in Chrome."; });
+torchBtn.onclick = async () => {
+if (!videoTrack) return;
+const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+if (!caps.torch) { statusEl.textContent = "Phone torch not supported — Auto Night Boost still runs."; return; }
+torchOn = !torchOn;
+try {
+await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+torchBtn.textContent = torchOn ? "Light: ON" : "Light: OFF";
+torchBtn.classList.toggle("on", torchOn);
+} catch {
+torchOn = false;
+statusEl.textContent = "Could not toggle flashlight.";
+}
+};
+function captureWithNightBoost() {
+const scale = Math.min(1, 1024 / cam.videoWidth);
+const snap = document.getElementById("snap");
+snap.width = Math.round(cam.videoWidth * scale);
+snap.height = Math.round(cam.videoHeight * scale);
+const ctx = snap.getContext("2d");
+ctx.filter = "none";
+ctx.drawImage(cam, 0, 0, snap.width, snap.height);
+const sample = ctx.getImageData(0, 0, snap.width, snap.height).data;
+let sum = 0, count = 0;
+for (let i = 0; i < sample.length; i += 40) {
+sum += 0.299 * sample[i] + 0.587 * sample[i + 1] + 0.114 * sample[i + 2];
+count++;
+}
+const avg = count ? sum / count : 128;
+let nightBoost = "Normal light";
+if (avg < 85) {
+const boost = avg < 40 ? 2.4 : 1.75;
+ctx.filter = `brightness(${boost}) contrast(1.3) saturate(1.15)`;
+ctx.drawImage(cam, 0, 0, snap.width, snap.height);
+ctx.filter = "none";
+nightBoost = `Night Boost x${boost}`;
+}
+return { dataUrl: snap.toDataURL("image/jpeg", 0.85), nightBoost };
+}
+function scoreRarity(car) {
+const make = (car.make || "").toLowerCase();
+const built = Number(car.estimatedUnitsBuilt) || 999999;
+const priceEur = Number(car.priceEur) || 0;
+const hp = Number(car.horsepower) || 0;
+const modelYear = Number(car.year) || CURRENT_YEAR;
+const age = Math.max(0, CURRENT_YEAR - modelYear);
+let index = 0;
+if (built < 1000 || priceEur > 500000 || hp > 800 || age >= 50) index = 5;
+else if (built < 5000 || (priceEur >= 250000 && priceEur <= 500000) || hp > 600 || age >= 35) index = 4;
+else if (built < 15000 || (priceEur >= 150000 && priceEur <= 250000) || hp > 400 || age >= 25) index = 3;
+else if (built < 50000 || (priceEur >= 80000 && priceEur <= 150000) || hp > 300 || age >= 15) index = 2;
+else if (built < 100000 || (priceEur >= 50000 && priceEur <= 80000) || hp > 200 || age >= 10) index = 1;
+const isPrestige = Boolean(car.prestigeBrand) || PRESTIGE_BRANDS.includes(make);
+let gotBonus = false;
+if (isPrestige && index >= 2 && index < 5) { index += 1; gotBonus = true; }
+return { tier: TIERS[index], age, built, priceEur, hp, gotBonus };
+}
+document.getElementById("scanBtn").onclick = async () => {
+const apiKey = (localStorage.getItem("openrouterKey") || "").trim();
+if (!apiKey) return alert("Paste and save your OpenRouter key first.");
+if (!cam.videoWidth) return alert("Wait for the camera preview to appear first.");
+const card = document.getElementById("card");
+const badge = document.getElementById("badge");
+const points = document.getElementById("points");
+const carName = document.getElementById("carName");
+const details = document.getElementById("details");
+const { dataUrl, nightBoost } = captureWithNightBoost();
+card.style.display = "block";
+card.style.borderColor = "#2e2e3a";
+badge.textContent = "CHECKING...";
+badge.style.color = "#e5e7eb";
+points.textContent = "";
+carName.textContent = "";
+details.textContent = `Mode: ${nightBoost}`;
+const prompt = 'Identify the main car in this photo. It may be taken at night, dimly lit, or rotated—use headlights, taillights, wheels, windows, and body shape. Estimate realistic numbers for that exact model/trim. Reply with ONLY JSON: {"make":"Toyota","model":"Camry","year":2020,"estimatedUnitsBuilt":300000,"priceEur":32000,"horsepower":203,"prestigeBrand":false}';
+try {
+const res = await fetch(API_URL, {
+method: "POST",
+headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
+body: JSON.stringify({ model: MODEL, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: dataUrl } }] }] })
+});
+const data = await res.json();
+if (!res.ok || data.error) { badge.textContent = "API ERROR"; badge.style.color = "#f87171"; details.textContent = data?.error?.message || `HTTP ${res.status}`; return; }
+const text = data?.choices?.[0]?.message?.content || "";
+const start = text.indexOf("{");
+const end = text.lastIndexOf("}");
+if (start === -1 || end === -1) { badge.textContent = "RAW REPLY"; badge.style.color = "#facc15"; details.textContent = text.slice(0, 140) || "Empty reply from model."; return; }
+const car = JSON.parse(text.slice(start, end + 1));
+const resScore = scoreRarity(car);
+card.style.borderColor = resScore.tier.color;
+badge.textContent = resScore.tier.name;
+badge.style.color = resScore.tier.color;
+points.textContent = `${resScore.tier.points}\nPOINTS`;
+points.style.color = resScore.tier.color;
+carName.textContent = `${car.year || ""} ${car.make || "Unknown"} ${car.model || "car"}`.trim();
+const lines = [`• Built: ~${resScore.built.toLocaleString()}`, `• Price: ~€${resScore.priceEur.toLocaleString()}`, `• Power: ~${resScore.hp} hp`, `• Age: ~${resScore.age} yrs`, `• Shot: ${nightBoost}`];
+if (resScore.gotBonus) lines.push("• Prestige brand bonus (+1 tier)");
+details.textContent = lines.join("\n");
+} catch (err) {
+badge.textContent = "NETWORK ERROR";
+badge.style.color = "#f87171";
+details.textContent = err.message || "Could not reach OpenRouter.";
+}
+};
+</script>
 </body>
 </html>
