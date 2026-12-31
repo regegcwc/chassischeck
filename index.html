@@ -132,13 +132,13 @@ async function ask(model, key, prompt, url, ctrl) {
 const r = await fetch(API_URL, {
 method: "POST", signal: ctrl.signal,
 headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-body: JSON.stringify({ model: model, temperature: 0, max_tokens: 140, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: url } }] }] })
+body: JSON.stringify({ model: model, temperature: 0, max_tokens: 600, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: url } }] }] })
 });
 const j = await r.json();
-if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ("HTTP " + r.status));
+if (!r.ok || j.error) throw new Error(model + ": " + ((j.error && j.error.message) || ("HTTP " + r.status)));
 const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
 const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
-if (a < 0 || b < 0) throw new Error("No JSON");
+if (a < 0 || b < 0) throw new Error(model + ": No JSON");
 return JSON.parse(txt.slice(a, b + 1));
 }
 $("scanBtn").onclick = async () => {
@@ -155,7 +155,7 @@ $("points").textContent = $("carName").textContent = $("genLine").textContent = 
 $("details").textContent = "Racing 3 models • " + shot.mode;
 const prompt = 'Identify main car by GENERATION and CHASSIS CODE. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
 const ctrls = MODELS.map(() => new AbortController());
-const timer = setTimeout(() => ctrls.forEach(c => c.abort()), 10000);
+const timer = setTimeout(() => ctrls.forEach(c => c.abort()), 20000);
 try {
 const car = await Promise.any(MODELS.map((m, i) => ask(m, key, prompt, shot.url, ctrls[i])));
 ctrls.forEach(c => c.abort());
@@ -180,7 +180,7 @@ $("details").textContent = [
 } catch (e) {
 $("badge").textContent = "FAILED";
 $("badge").style.color = "#f87171";
-$("details").textContent = "All 3 models timed out or failed — try again in better light.";
+$("details").textContent = (e.errors || [e]).map(x => x.name === "AbortError" ? "Timed out (20s)" : x.message).join("\n");
 } finally { clearTimeout(timer); }
 };
 </script>
