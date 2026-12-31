@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Car Rarity Scanner</title>
+<title>ChassisCheck — Car Rarity Scanner</title>
 <style>
 body{font-family:system-ui,sans-serif;background:#0b0b0e;color:#fff;margin:0;padding:16px;text-align:center}
+h2{margin:0 0 4px}
+#sub{font-size:13px;color:#9ca3af;max-width:390px;margin:0 auto 12px;line-height:1.4}
 video{width:100%;max-width:420px;border-radius:14px;background:#000}
 button,input{font-size:16px;padding:12px 14px;border-radius:10px;border:none;margin:6px 3px}
 button{background:#2563eb;color:#fff;font-weight:700}
-#helpBtn,#closeHelp{background:#374151;font-weight:600}
+#helpBtn,#curBtn,#closeHelp{background:#374151;font-weight:600}
 input{width:90%;max-width:390px;box-sizing:border-box}
 #status{font-size:13px;color:#9ca3af;margin:4px 0 8px}
 #helpBox,#card{margin:10px auto;max-width:420px;padding:14px;border-radius:14px;background:#18181f;border:2px solid #2e2e3a;display:none;text-align:left}
@@ -25,11 +27,13 @@ input{width:90%;max-width:390px;box-sizing:border-box}
 </style>
 </head>
 <body>
-<h2>Car Rarity Scanner</h2>
+<h2>ChassisCheck</h2>
+<p id="sub">Quick generation &amp; chassis-code rarity checker built to use alongside Car Spot.</p>
 <input id="keyInput" type="password" placeholder="Paste your free OpenRouter key once" />
 <div>
 <button id="saveKey" type="button">Save</button>
 <button id="helpBtn" type="button">Need a key?</button>
+<button id="curBtn" type="button">USD ($)</button>
 </div>
 <div id="helpBox">
 <strong>Get your own free key (~1 min, $0):</strong>
@@ -53,135 +57,81 @@ input{width:90%;max-width:390px;box-sizing:border-box}
 <div id="details"></div>
 </div>
 <script>
-const ORIGIN = ["https:", "", "openrouter.ai"].join("/");
-const API_URL = ORIGIN + "/api/v1/chat/completions";
-const $ = id => document.getElementById(id);
-$("orLink").href = ORIGIN;
-const MODELS = ["google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"];
-const YEAR = new Date().getFullYear();
-const PRESTIGE = ["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
-const TIERS = [
-{ name: "Common", points: 10, color: "#9ca3af" },
-{ name: "Uncommon", points: 25, color: "#22c55e" },
-{ name: "Rare", points: 75, color: "#3b82f6" },
-{ name: "Very rare", points: 150, color: "#a855f7" },
-{ name: "Mythic", points: 350, color: "#ec4899" },
-{ name: "Legendary", points: 500, color: "#f59e0b" }
-];
-function toggleHelp(force) {
-const open = typeof force === "boolean" ? force : $("helpBox").style.display !== "block";
-$("helpBox").style.display = open ? "block" : "none";
-$("helpBtn").textContent = open ? "Hide steps" : "Need a key?";
+const ORIGIN="https://openrouter.ai",API_URL=ORIGIN+"/api/v1/chat/completions",$=id=>document.getElementById(id);
+$("orLink").href=ORIGIN;
+const RATE=1.15,YEAR=new Date().getFullYear();
+const MODELS=["google/gemma-4-26b-a4b-it:free","nvidia/nemotron-3.5-super-vl:free","openrouter/free"];
+const HERITAGE=["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
+const TIERS=[{name:"Street",points:15,color:"#9ca3af"},{name:"Notable",points:40,color:"#22c55e"},{name:"Scarce",points:90,color:"#3b82f6"},{name:"Elusive",points:180,color:"#a855f7"},{name:"Grail",points:360,color:"#ec4899"},{name:"Unicorn",points:600,color:"#f59e0b"}];
+let cur=localStorage.getItem("ccCurrency")||"USD",lastResult=null;
+const fmtPrice=e=>cur==="USD"?"~$"+(Math.round(e*RATE/500)*500).toLocaleString():"~€"+Math.round(e).toLocaleString();
+const syncCur=()=>{$("curBtn").textContent=cur==="USD"?"USD ($)":"EUR (€)";};
+function renderResult(){
+if(!lastResult)return;
+const {car,s,mode,secs}=lastResult;
+$("card").style.borderColor=s.tier.color;
+$("badge").textContent=s.tier.name;$("badge").style.color=s.tier.color;
+$("points").textContent=s.tier.points+"\nPTS";$("points").style.color=s.tier.color;
+$("carName").textContent=((car.make||"Unknown")+" "+(car.model||"car")).trim();
+$("genLine").textContent=(car.generation||"Unknown gen")+" • Chassis: "+(car.chassisCode||"Unknown")+" ("+s.ys+"–"+s.ye+")";
+$("details").textContent=["• Generation: "+(car.generation||"Unknown")+" ("+s.ys+"–"+s.ye+")","• Chassis code: "+(car.chassisCode||"Unknown"),"• Built (chassis): ~"+s.built.toLocaleString(),"• Price (gen): "+fmtPrice(s.eur),"• Power (gen): ~"+s.hp+" hp","• Age (gen): "+s.ageNew+"–"+s.ageOld+" yrs","• Shot: "+mode+" ("+secs+"s)"+(s.bonus?"\n• Heritage badge bump (+1 tier)":"")].join("\n");
 }
-$("helpBtn").onclick = () => toggleHelp();
-$("closeHelp").onclick = () => toggleHelp(false);
-function updateStatus() {
-const k = (localStorage.getItem("openrouterKey") || "").trim();
-$("status").textContent = k.startsWith("sk-or-") ? "Key saved • Fast race mode ready" : "No key saved — tap Need a key? above";
+syncCur();
+$("curBtn").onclick=()=>{cur=cur==="USD"?"EUR":"USD";localStorage.setItem("ccCurrency",cur);syncCur();renderResult();};
+function toggleHelp(f){const o=typeof f==="boolean"?f:$("helpBox").style.display!=="block";$("helpBox").style.display=o?"block":"none";$("helpBtn").textContent=o?"Hide steps":"Need a key?";}
+$("helpBtn").onclick=()=>toggleHelp();$("closeHelp").onclick=()=>toggleHelp(false);
+function updateStatus(){const k=(localStorage.getItem("openrouterKey")||"").trim();$("status").textContent=k.startsWith("sk-or-")?"Key saved • Fast race mode ready":"No key saved — tap Need a key? above";}
+$("keyInput").value=localStorage.getItem("openrouterKey")||"";updateStatus();
+$("saveKey").onclick=()=>{const v=$("keyInput").value.trim();localStorage.setItem("openrouterKey",v);updateStatus();if(v.startsWith("sk-or-"))toggleHelp(false);};
+navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}}).then(s=>{$("cam").srcObject=s;}).catch(()=>{$("status").textContent="Camera blocked — allow camera access.";});
+function snapFrame(){
+const cam=$("cam"),c=$("snap"),sc=Math.min(1,512/cam.videoWidth);
+c.width=Math.round(cam.videoWidth*sc);c.height=Math.round(cam.videoHeight*sc);
+const ctx=c.getContext("2d");ctx.drawImage(cam,0,0,c.width,c.height);
+const d=ctx.getImageData(0,0,c.width,c.height).data;
+let sum=0,n=0;for(let i=0;i<d.length;i+=40){sum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];n++;}
+const avg=n?sum/n:128;let mode="Normal light";
+if(avg<85){const b=avg<40?2.4:1.75;ctx.filter="brightness("+b+") contrast(1.3) saturate(1.15)";ctx.drawImage(cam,0,0,c.width,c.height);ctx.filter="none";mode="Night Boost x"+b;}
+return{url:c.toDataURL("image/jpeg",0.65),mode};
 }
-$("keyInput").value = localStorage.getItem("openrouterKey") || "";
-updateStatus();
-$("saveKey").onclick = () => {
-const v = $("keyInput").value.trim();
-localStorage.setItem("openrouterKey", v);
-updateStatus();
-if (v.startsWith("sk-or-")) toggleHelp(false);
-};
-navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } })
-.then(s => { $("cam").srcObject = s; })
-.catch(() => { $("status").textContent = "Camera blocked — allow camera access."; });
-function snapFrame() {
-const cam = $("cam"), c = $("snap"), sc = Math.min(1, 512 / cam.videoWidth);
-c.width = Math.round(cam.videoWidth * sc);
-c.height = Math.round(cam.videoHeight * sc);
-const ctx = c.getContext("2d");
-ctx.drawImage(cam, 0, 0, c.width, c.height);
-const d = ctx.getImageData(0, 0, c.width, c.height).data;
-let sum = 0, n = 0;
-for (let i = 0; i < d.length; i += 40) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
-const avg = n ? sum / n : 128;
-let mode = "Normal light";
-if (avg < 85) {
-const b = avg < 40 ? 2.4 : 1.75;
-ctx.filter = "brightness(" + b + ") contrast(1.3) saturate(1.15)";
-ctx.drawImage(cam, 0, 0, c.width, c.height);
-ctx.filter = "none";
-mode = "Night Boost x" + b;
+function score(car){
+const built=Number(car.chassisUnitsBuilt)||999999,eur=Number(car.priceEur)||0,hp=Number(car.horsepower)||0,ys=Number(car.yearStart)||YEAR,ye=Number(car.yearEnd)||ys,ageOld=Math.max(0,YEAR-ys),ageNew=Math.max(0,YEAR-ye);
+let idx=0;
+if(built<750||eur>550000||hp>820||ageOld>=50)idx=5;
+else if(built<4000||eur>=275000||hp>620||ageOld>=35)idx=4;
+else if(built<12000||eur>=160000||hp>420||ageOld>=25)idx=3;
+else if(built<40000||eur>=85000||hp>320||ageOld>=15)idx=2;
+else if(built<90000||eur>=52000||hp>215||ageOld>=10)idx=1;
+const bonus=(Boolean(car.prestigeBrand)||HERITAGE.includes((car.make||"").toLowerCase()))&&idx>=2&&idx<5;
+if(bonus)idx+=1;
+return{tier:TIERS[idx],ys,ye,ageOld,ageNew,built,eur,hp,bonus};
 }
-return { url: c.toDataURL("image/jpeg", 0.65), mode: mode };
+async function ask(model,key,prompt,url,ctrl){
+const r=await fetch(API_URL,{method:"POST",signal:ctrl.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model,temperature:0,max_tokens:600,messages:[{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url}}]}]})});
+const j=await r.json();
+if(!r.ok||j.error)throw new Error(model+": "+((j.error&&j.error.message)||("HTTP "+r.status)));
+const txt=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"",a=txt.indexOf("{"),b=txt.lastIndexOf("}");
+if(a<0||b<0)throw new Error(model+": No JSON");
+return JSON.parse(txt.slice(a,b+1));
 }
-function score(car) {
-const built = Number(car.chassisUnitsBuilt) || 999999;
-const eur = Number(car.priceEur) || 0;
-const hp = Number(car.horsepower) || 0;
-const ys = Number(car.yearStart) || YEAR;
-const ye = Number(car.yearEnd) || ys;
-const ageOld = Math.max(0, YEAR - ys);
-const ageNew = Math.max(0, YEAR - ye);
-let idx = 0;
-if (built < 1000 || eur > 500000 || hp > 800 || ageOld >= 50) idx = 5;
-else if (built < 5000 || (eur >= 250000 && eur <= 500000) || hp > 600 || ageOld >= 35) idx = 4;
-else if (built < 15000 || (eur >= 150000 && eur <= 250000) || hp > 400 || ageOld >= 25) idx = 3;
-else if (built < 50000 || (eur >= 80000 && eur <= 150000) || hp > 300 || ageOld >= 15) idx = 2;
-else if (built < 100000 || (eur >= 50000 && eur <= 80000) || hp > 200 || ageOld >= 10) idx = 1;
-const bonus = (Boolean(car.prestigeBrand) || PRESTIGE.includes((car.make || "").toLowerCase())) && idx >= 2 && idx < 5;
-if (bonus) idx += 1;
-return { tier: TIERS[idx], ys: ys, ye: ye, ageOld: ageOld, ageNew: ageNew, built: built, eur: eur, hp: hp, bonus: bonus };
-}
-async function ask(model, key, prompt, url, ctrl) {
-const r = await fetch(API_URL, {
-method: "POST", signal: ctrl.signal,
-headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-body: JSON.stringify({ model: model, temperature: 0, max_tokens: 600, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: url } }] }] })
-});
-const j = await r.json();
-if (!r.ok || j.error) throw new Error(model + ": " + ((j.error && j.error.message) || ("HTTP " + r.status)));
-const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
-const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
-if (a < 0 || b < 0) throw new Error(model + ": No JSON");
-return JSON.parse(txt.slice(a, b + 1));
-}
-$("scanBtn").onclick = async () => {
-const key = (localStorage.getItem("openrouterKey") || "").trim();
-if (!key) { toggleHelp(true); return alert("Tap Need a key? to get your free key first."); }
-if (!$("cam").videoWidth) return alert("Wait for the camera preview first.");
-const t0 = performance.now();
-const shot = snapFrame();
-$("card").style.display = "block";
-$("card").style.borderColor = "#2e2e3a";
-$("badge").textContent = "CHECKING...";
-$("badge").style.color = "#e5e7eb";
-$("points").textContent = $("carName").textContent = $("genLine").textContent = "";
-$("details").textContent = "Racing 3 models • " + shot.mode;
-const prompt = 'Identify main car by GENERATION and CHASSIS CODE. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
-const ctrls = MODELS.map(() => new AbortController());
-const timer = setTimeout(() => ctrls.forEach(c => c.abort()), 20000);
-try {
-const car = await Promise.any(MODELS.map((m, i) => ask(m, key, prompt, shot.url, ctrls[i])));
-ctrls.forEach(c => c.abort());
-const secs = ((performance.now() - t0) / 1000).toFixed(1);
-const s = score(car);
-$("card").style.borderColor = s.tier.color;
-$("badge").textContent = s.tier.name;
-$("badge").style.color = s.tier.color;
-$("points").textContent = s.tier.points + "\nPOINTS";
-$("points").style.color = s.tier.color;
-$("carName").textContent = ((car.make || "Unknown") + " " + (car.model || "car")).trim();
-$("genLine").textContent = (car.generation || "Unknown gen") + " • Chassis: " + (car.chassisCode || "Unknown") + " (" + s.ys + "–" + s.ye + ")";
-$("details").textContent = [
-"• Generation: " + (car.generation || "Unknown") + " (" + s.ys + "–" + s.ye + ")",
-"• Chassis code: " + (car.chassisCode || "Unknown"),
-"• Built (chassis): ~" + s.built.toLocaleString(),
-"• Price (gen): ~€" + s.eur.toLocaleString(),
-"• Power (gen): ~" + s.hp + " hp",
-"• Age (gen): " + s.ageNew + "–" + s.ageOld + " yrs",
-"• Shot: " + shot.mode + " (" + secs + "s)" + (s.bonus ? "\n• Prestige brand bonus (+1 tier)" : "")
-].join("\n");
-} catch (e) {
-$("badge").textContent = "FAILED";
-$("badge").style.color = "#f87171";
-$("details").textContent = (e.errors || [e]).map(x => x.name === "AbortError" ? "Timed out (20s)" : x.message).join("\n");
-} finally { clearTimeout(timer); }
+$("scanBtn").onclick=async()=>{
+const key=(localStorage.getItem("openrouterKey")||"").trim();
+if(!key){toggleHelp(true);return alert("Tap Need a key? to get your free key first.");}
+if(!$("cam").videoWidth)return alert("Wait for the camera preview first.");
+const t0=performance.now(),shot=snapFrame();lastResult=null;
+$("card").style.display="block";$("card").style.borderColor="#2e2e3a";$("badge").textContent="CHECKING...";$("badge").style.color="#e5e7eb";
+$("points").textContent=$("carName").textContent=$("genLine").textContent="";$("details").textContent="Racing 3 models • "+shot.mode;
+const prompt='Identify main car by GENERATION and CHASSIS CODE. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
+const ctrls=MODELS.map(()=>new AbortController()),timer=setTimeout(()=>ctrls.forEach(c=>c.abort()),20000);
+try{
+const car=await Promise.any(MODELS.map((m,i)=>ask(m,key,prompt,shot.url,ctrls[i])));
+ctrls.forEach(c=>c.abort());
+lastResult={car,s:score(car),mode:shot.mode,secs:((performance.now()-t0)/1000).toFixed(1)};
+renderResult();
+}catch(e){
+$("badge").textContent="FAILED";$("badge").style.color="#f87171";
+$("details").textContent=(e.errors||[e]).map(x=>x.name==="AbortError"?"Timed out (20s)":x.message).join("\n");
+}finally{clearTimeout(timer);}
 };
 </script>
 </body>
