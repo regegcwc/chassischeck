@@ -80,19 +80,20 @@ syncCur();
 $("curBtn").onclick=()=>{cur=cur==="USD"?"EUR":"USD";localStorage.setItem("ccCurrency",cur);syncCur();renderResult();};
 function toggleHelp(f){const o=typeof f==="boolean"?f:$("helpBox").style.display!=="block";$("helpBox").style.display=o?"block":"none";$("helpBtn").textContent=o?"Hide steps":"Need a key?";}
 $("helpBtn").onclick=()=>toggleHelp();$("closeHelp").onclick=()=>toggleHelp(false);
-function updateStatus(){const k=(localStorage.getItem("openrouterKey")||"").trim();$("status").textContent=k.startsWith("sk-or-")?"Key saved • Fast race mode ready":"No key saved — tap Need a key? above";}
+function updateStatus(){const k=(localStorage.getItem("openrouterKey")||"").trim();$("status").textContent=k.startsWith("sk-or-")?"Key saved • Tap Identify, then you can put your phone down":"No key saved — tap Need a key? above";}
 $("keyInput").value=localStorage.getItem("openrouterKey")||"";updateStatus();
 $("saveKey").onclick=()=>{const v=$("keyInput").value.trim();localStorage.setItem("openrouterKey",v);updateStatus();if(v.startsWith("sk-or-"))toggleHelp(false);};
 navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}}).then(s=>{$("cam").srcObject=s;}).catch(()=>{$("status").textContent="Camera blocked — allow camera access.";});
 function snapFrame(){
-const cam=$("cam"),c=$("snap"),sc=Math.min(1,512/cam.videoWidth);
-c.width=Math.round(cam.videoWidth*sc);c.height=Math.round(cam.videoHeight*sc);
-const ctx=c.getContext("2d");ctx.drawImage(cam,0,0,c.width,c.height);
+const cam=$("cam"),c=$("snap"),vw=cam.videoWidth,vh=cam.videoHeight;
+const sy=Math.round(vh*0.15),sh=Math.round(vh*0.7),sc=Math.min(1,768/vw);
+c.width=Math.round(vw*sc);c.height=Math.round(sh*sc);
+const ctx=c.getContext("2d");ctx.drawImage(cam,0,sy,vw,sh,0,0,c.width,c.height);
 const d=ctx.getImageData(0,0,c.width,c.height).data;
 let sum=0,n=0;for(let i=0;i<d.length;i+=40){sum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];n++;}
 const avg=n?sum/n:128;let mode="Normal light";
-if(avg<85){const b=avg<40?2.4:1.75;ctx.filter="brightness("+b+") contrast(1.3) saturate(1.15)";ctx.drawImage(cam,0,0,c.width,c.height);ctx.filter="none";mode="Night Boost x"+b;}
-return{url:c.toDataURL("image/jpeg",0.65),mode};
+if(avg<85){const b=avg<40?2.4:1.75;ctx.filter="brightness("+b+") contrast(1.3) saturate(1.15)";ctx.drawImage(cam,0,sy,vw,sh,0,0,c.width,c.height);ctx.filter="none";mode="Night Boost x"+b;}
+return{url:c.toDataURL("image/jpeg",0.75),mode};
 }
 function score(car){
 const built=Number(car.chassisUnitsBuilt)||999999,eur=Number(car.priceEur)||0,hp=Number(car.horsepower)||0,ys=Number(car.yearStart)||YEAR,ye=Number(car.yearEnd)||ys,ageOld=Math.max(0,YEAR-ys),ageNew=Math.max(0,YEAR-ye);
@@ -120,8 +121,9 @@ if(!key){toggleHelp(true);return alert("Tap Need a key? to get your free key fir
 if(!$("cam").videoWidth)return alert("Wait for the camera preview first.");
 const t0=performance.now(),shot=snapFrame();lastResult=null;
 $("card").style.display="block";$("card").style.borderColor="#2e2e3a";$("badge").textContent="CHECKING...";$("badge").style.color="#e5e7eb";
-$("points").textContent=$("carName").textContent=$("genLine").textContent="";$("details").textContent="Racing 3 models • "+shot.mode;
-const prompt='Identify main car by GENERATION and CHASSIS CODE. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
+$("points").textContent="";$("carName").textContent="Shot captured — you can put your phone down now.";$("genLine").textContent="";
+$("details").textContent="Racing 3 models • "+shot.mode;
+const prompt='Identify the main car by GENERATION and CHASSIS CODE. If viewed from the side without badges, judge by roofline, window-line/C-pillar kink, door handles, fender vents, mirrors, wheelbase, overhangs, and wheel design. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
 const ctrls=MODELS.map(()=>new AbortController()),timer=setTimeout(()=>ctrls.forEach(c=>c.abort()),20000);
 try{
 const car=await Promise.any(MODELS.map((m,i)=>ask(m,key,prompt,shot.url,ctrls[i])));
@@ -129,7 +131,7 @@ ctrls.forEach(c=>c.abort());
 lastResult={car,s:score(car),mode:shot.mode,secs:((performance.now()-t0)/1000).toFixed(1)};
 renderResult();
 }catch(e){
-$("badge").textContent="FAILED";$("badge").style.color="#f87171";
+$("badge").textContent="FAILED";$("badge").style.color="#f87171";$("carName").textContent="";
 $("details").textContent=(e.errors||[e]).map(x=>x.name==="AbortError"?"Timed out (20s)":x.message).join("\n");
 }finally{clearTimeout(timer);}
 };
