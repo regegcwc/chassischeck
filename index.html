@@ -77,7 +77,7 @@ $("helpBtn").onclick = () => toggleHelp();
 $("closeHelp").onclick = () => toggleHelp(false);
 function updateStatus() {
 const k = (localStorage.getItem("openrouterKey") || "").trim();
-$("status").textContent = k.startsWith("sk-or-") ? "Key saved • Generation + Chassis mode" : "No key saved — tap Need a key? above";
+$("status").textContent = k.startsWith("sk-or-") ? "Key saved • Fast race mode ready" : "No key saved — tap Need a key? above";
 }
 $("keyInput").value = localStorage.getItem("openrouterKey") || "";
 updateStatus();
@@ -91,7 +91,7 @@ navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment
 .then(s => { $("cam").srcObject = s; })
 .catch(() => { $("status").textContent = "Camera blocked — allow camera access."; });
 function snapFrame() {
-const cam = $("cam"), c = $("snap"), sc = Math.min(1, 800 / cam.videoWidth);
+const cam = $("cam"), c = $("snap"), sc = Math.min(1, 512 / cam.videoWidth);
 c.width = Math.round(cam.videoWidth * sc);
 c.height = Math.round(cam.videoHeight * sc);
 const ctx = c.getContext("2d");
@@ -108,7 +108,7 @@ ctx.drawImage(cam, 0, 0, c.width, c.height);
 ctx.filter = "none";
 mode = "Night Boost x" + b;
 }
-return { url: c.toDataURL("image/jpeg", 0.8), mode: mode };
+return { url: c.toDataURL("image/jpeg", 0.65), mode: mode };
 }
 function score(car) {
 const built = Number(car.chassisUnitsBuilt) || 999999;
@@ -128,40 +128,38 @@ const bonus = (Boolean(car.prestigeBrand) || PRESTIGE.includes((car.make || "").
 if (bonus) idx += 1;
 return { tier: TIERS[idx], ys: ys, ye: ye, ageOld: ageOld, ageNew: ageNew, built: built, eur: eur, hp: hp, bonus: bonus };
 }
-async function ask(model, key, prompt, url) {
-const ctrl = new AbortController();
-const t = setTimeout(() => ctrl.abort(), 15000);
-try {
+async function ask(model, key, prompt, url, ctrl) {
 const r = await fetch(API_URL, {
 method: "POST", signal: ctrl.signal,
 headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-body: JSON.stringify({ model: model, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: url } }] }] })
+body: JSON.stringify({ model: model, temperature: 0, max_tokens: 140, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: url } }] }] })
 });
 const j = await r.json();
 if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ("HTTP " + r.status));
-return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
-} finally { clearTimeout(t); }
+const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+if (a < 0 || b < 0) throw new Error("No JSON");
+return JSON.parse(txt.slice(a, b + 1));
 }
 $("scanBtn").onclick = async () => {
 const key = (localStorage.getItem("openrouterKey") || "").trim();
 if (!key) { toggleHelp(true); return alert("Tap Need a key? to get your free key first."); }
 if (!$("cam").videoWidth) return alert("Wait for the camera preview first.");
+const t0 = performance.now();
 const shot = snapFrame();
 $("card").style.display = "block";
 $("card").style.borderColor = "#2e2e3a";
 $("badge").textContent = "CHECKING...";
 $("badge").style.color = "#e5e7eb";
 $("points").textContent = $("carName").textContent = $("genLine").textContent = "";
-$("details").textContent = "Mode: " + shot.mode;
-const prompt = 'Identify the main car by GENERATION and CHASSIS CODE (not one random year). Give stats for that generation/chassis. Reply ONLY JSON: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
-let errMsg = "";
-for (let i = 0; i < MODELS.length; i++) {
-$("details").textContent = "Mode: " + shot.mode + " • Try " + (i + 1) + "/" + MODELS.length;
+$("details").textContent = "Racing 3 models • " + shot.mode;
+const prompt = 'Identify main car by GENERATION and CHASSIS CODE. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
+const ctrls = MODELS.map(() => new AbortController());
+const timer = setTimeout(() => ctrls.forEach(c => c.abort()), 10000);
 try {
-const txt = await ask(MODELS[i], key, prompt, shot.url);
-const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
-if (a < 0 || b < 0) { errMsg = "Model did not return JSON."; continue; }
-const car = JSON.parse(txt.slice(a, b + 1));
+const car = await Promise.any(MODELS.map((m, i) => ask(m, key, prompt, shot.url, ctrls[i])));
+ctrls.forEach(c => c.abort());
+const secs = ((performance.now() - t0) / 1000).toFixed(1);
 const s = score(car);
 $("card").style.borderColor = s.tier.color;
 $("badge").textContent = s.tier.name;
@@ -177,14 +175,13 @@ $("details").textContent = [
 "• Price (gen): ~€" + s.eur.toLocaleString(),
 "• Power (gen): ~" + s.hp + " hp",
 "• Age (gen): " + s.ageNew + "–" + s.ageOld + " yrs",
-"• Shot: " + shot.mode + (s.bonus ? "\n• Prestige brand bonus (+1 tier)" : "")
+"• Shot: " + shot.mode + " (" + secs + "s)" + (s.bonus ? "\n• Prestige brand bonus (+1 tier)" : "")
 ].join("\n");
-return;
-} catch (e) { errMsg = e.name === "AbortError" ? "Timed out after 15s" : (e.message || "Request failed"); }
-}
+} catch (e) {
 $("badge").textContent = "FAILED";
 $("badge").style.color = "#f87171";
-$("details").textContent = errMsg;
+$("details").textContent = "All 3 models timed out or failed — try again in better light.";
+} finally { clearTimeout(timer); }
 };
 </script>
 </body>
