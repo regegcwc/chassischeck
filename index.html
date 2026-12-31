@@ -5,45 +5,61 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Car Rarity Scanner</title>
 <style>
-body { font-family: system-ui, sans-serif; background: #0b0b0e; color: #fff; margin: 0; padding: 16px; text-align: center; }
-video { width: 100%; max-width: 420px; border-radius: 14px; background: #000; }
-button, input { font-size: 16px; padding: 12px 16px; border-radius: 10px; border: none; margin: 6px 4px; }
-button { background: #2563eb; color: #fff; font-weight: 700; }
-input { width: 66%; max-width: 260px; }
-#status { font-size: 13px; color: #9ca3af; margin: 4px 0 8px; }
-#card { margin: 12px auto; max-width: 420px; padding: 16px; border-radius: 14px; background: #18181f; border: 2px solid #2e2e3a; display: none; text-align: left; }
-#topRow { display: flex; justify-content: space-between; align-items: center; }
-#badge { font-size: 26px; font-weight: 900; }
-#points { font-size: 16px; font-weight: 800; text-align: right; white-space: pre-line; }
-#carName { font-size: 18px; font-weight: 700; margin: 8px 0 2px; }
-#genLine { font-size: 14px; color: #93c5fd; font-weight: 600; margin-bottom: 8px; }
-#details { font-size: 14px; color: #d1d5db; line-height: 1.55; white-space: pre-line; }
+body{font-family:system-ui,sans-serif;background:#0b0b0e;color:#fff;margin:0;padding:16px;text-align:center}
+video{width:100%;max-width:420px;border-radius:14px;background:#000}
+button,input{font-size:16px;padding:12px 14px;border-radius:10px;border:none;margin:6px 3px}
+button{background:#2563eb;color:#fff;font-weight:700}
+#helpBtn,#closeHelp{background:#374151;font-weight:600}
+input{width:90%;max-width:390px;box-sizing:border-box}
+#status{font-size:13px;color:#9ca3af;margin:4px 0 8px}
+#helpBox,#card{margin:10px auto;max-width:420px;padding:14px;border-radius:14px;background:#18181f;border:2px solid #2e2e3a;display:none;text-align:left}
+#helpBox{font-size:14px;line-height:1.5;color:#e5e7eb}
+#helpBox a{color:#60a5fa;font-weight:700}
+#closeHelp{width:100%;margin:6px 0 0}
+#topRow{display:flex;justify-content:space-between;align-items:center}
+#badge{font-size:26px;font-weight:900}
+#points{font-size:16px;font-weight:800;text-align:right;white-space:pre-line}
+#carName{font-size:18px;font-weight:700;margin:8px 0 2px}
+#genLine{font-size:14px;color:#93c5fd;font-weight:600;margin-bottom:8px}
+#details{font-size:14px;color:#d1d5db;line-height:1.5;white-space:pre-line}
 </style>
 </head>
 <body>
 <h2>Car Rarity Scanner</h2>
+<input id="keyInput" type="password" placeholder="Paste your free OpenRouter key once" />
 <div>
-<input id="keyInput" type="password" placeholder="Paste OpenRouter key once" />
 <button id="saveKey" type="button">Save</button>
+<button id="helpBtn" type="button">Need a key?</button>
+</div>
+<div id="helpBox">
+<strong>Get your own free key (~1 min, $0):</strong>
+<ol>
+<li>Open <a id="orLink" target="_blank" rel="noopener noreferrer">OpenRouter</a> and tap <strong>Sign Up</strong> with any email (no credit card needed).</li>
+<li>Tap the confirmation link in your email (check Junk/Spam).</li>
+<li>Open the menu, tap <strong>Keys</strong>, then <strong>Create API Key</strong>.</li>
+<li>Copy the code starting with <strong>sk-or-v1-</strong>.</li>
+<li>Paste it above and tap <strong>Save</strong> (stays private on your phone).</li>
+</ol>
+<button id="closeHelp" type="button">Got it, close</button>
 </div>
 <div id="status"></div>
 <video id="cam" autoplay playsinline muted></video>
 <canvas id="snap" hidden></canvas>
 <div><button id="scanBtn" type="button">Identify Car</button></div>
 <div id="card">
-<div id="topRow">
-<div id="badge"></div>
-<div id="points"></div>
-</div>
+<div id="topRow"><div id="badge"></div><div id="points"></div></div>
 <div id="carName"></div>
 <div id="genLine"></div>
 <div id="details"></div>
 </div>
 <script>
-const API_URL = ["https:", "", "openrouter.ai", "api", "v1", "chat", "completions"].join("/");
+const ORIGIN = ["https:", "", "openrouter.ai"].join("/");
+const API_URL = ORIGIN + "/api/v1/chat/completions";
+const $ = id => document.getElementById(id);
+$("orLink").href = ORIGIN;
 const MODELS = ["google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"];
-const CURRENT_YEAR = new Date().getFullYear();
-const PRESTIGE_BRANDS = ["bugatti", "pagani", "koenigsegg", "rimac", "ferrari", "lamborghini", "mclaren", "rolls-royce", "aston martin", "bentley", "lotus", "porsche", "maserati", "alfa romeo", "alpine"];
+const YEAR = new Date().getFullYear();
+const PRESTIGE = ["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
 const TIERS = [
 { name: "Common", points: 10, color: "#9ca3af" },
 { name: "Uncommon", points: 25, color: "#22c55e" },
@@ -52,140 +68,123 @@ const TIERS = [
 { name: "Mythic", points: 350, color: "#ec4899" },
 { name: "Legendary", points: 500, color: "#f59e0b" }
 ];
-const statusEl = document.getElementById("status");
-const keyInput = document.getElementById("keyInput");
-function updateKeyStatus() {
-const saved = (localStorage.getItem("openrouterKey") || "").trim();
-statusEl.textContent = saved.startsWith("sk-or-") ? "Key saved • Generation + Chassis mode" : "Paste your sk-or-v1-... key above and tap Save";
+function toggleHelp(force) {
+const open = typeof force === "boolean" ? force : $("helpBox").style.display !== "block";
+$("helpBox").style.display = open ? "block" : "none";
+$("helpBtn").textContent = open ? "Hide steps" : "Need a key?";
 }
-keyInput.value = localStorage.getItem("openrouterKey") || "";
-updateKeyStatus();
-document.getElementById("saveKey").onclick = () => {
-localStorage.setItem("openrouterKey", keyInput.value.trim());
-updateKeyStatus();
+$("helpBtn").onclick = () => toggleHelp();
+$("closeHelp").onclick = () => toggleHelp(false);
+function updateStatus() {
+const k = (localStorage.getItem("openrouterKey") || "").trim();
+$("status").textContent = k.startsWith("sk-or-") ? "Key saved • Generation + Chassis mode" : "No key saved — tap Need a key? above";
+}
+$("keyInput").value = localStorage.getItem("openrouterKey") || "";
+updateStatus();
+$("saveKey").onclick = () => {
+const v = $("keyInput").value.trim();
+localStorage.setItem("openrouterKey", v);
+updateStatus();
+if (v.startsWith("sk-or-")) toggleHelp(false);
 };
-const cam = document.getElementById("cam");
 navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } })
-.then(stream => { cam.srcObject = stream; })
-.catch(() => { statusEl.textContent = "Camera blocked — allow camera access in Chrome."; });
-function captureWithNightBoost() {
-const scale = Math.min(1, 800 / cam.videoWidth);
-const snap = document.getElementById("snap");
-snap.width = Math.round(cam.videoWidth * scale);
-snap.height = Math.round(cam.videoHeight * scale);
-const ctx = snap.getContext("2d");
-ctx.filter = "none";
-ctx.drawImage(cam, 0, 0, snap.width, snap.height);
-const sample = ctx.getImageData(0, 0, snap.width, snap.height).data;
-let sum = 0, count = 0;
-for (let i = 0; i < sample.length; i += 40) {
-sum += 0.299 * sample[i] + 0.587 * sample[i + 1] + 0.114 * sample[i + 2];
-count++;
-}
-const avg = count ? sum / count : 128;
-let nightBoost = "Normal light";
+.then(s => { $("cam").srcObject = s; })
+.catch(() => { $("status").textContent = "Camera blocked — allow camera access."; });
+function snapFrame() {
+const cam = $("cam"), c = $("snap"), sc = Math.min(1, 800 / cam.videoWidth);
+c.width = Math.round(cam.videoWidth * sc);
+c.height = Math.round(cam.videoHeight * sc);
+const ctx = c.getContext("2d");
+ctx.drawImage(cam, 0, 0, c.width, c.height);
+const d = ctx.getImageData(0, 0, c.width, c.height).data;
+let sum = 0, n = 0;
+for (let i = 0; i < d.length; i += 40) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+const avg = n ? sum / n : 128;
+let mode = "Normal light";
 if (avg < 85) {
-const boost = avg < 40 ? 2.4 : 1.75;
-ctx.filter = `brightness(${boost}) contrast(1.3) saturate(1.15)`;
-ctx.drawImage(cam, 0, 0, snap.width, snap.height);
+const b = avg < 40 ? 2.4 : 1.75;
+ctx.filter = "brightness(" + b + ") contrast(1.3) saturate(1.15)";
+ctx.drawImage(cam, 0, 0, c.width, c.height);
 ctx.filter = "none";
-nightBoost = `Night Boost x${boost}`;
+mode = "Night Boost x" + b;
 }
-return { dataUrl: snap.toDataURL("image/jpeg", 0.8), nightBoost };
+return { url: c.toDataURL("image/jpeg", 0.8), mode: mode };
 }
-function scoreRarity(car) {
-const make = (car.make || "").toLowerCase();
+function score(car) {
 const built = Number(car.chassisUnitsBuilt) || 999999;
-const priceEur = Number(car.priceEur) || 0;
+const eur = Number(car.priceEur) || 0;
 const hp = Number(car.horsepower) || 0;
-const yearStart = Number(car.yearStart) || CURRENT_YEAR;
-const yearEnd = Number(car.yearEnd) || yearStart;
-const ageOldest = Math.max(0, CURRENT_YEAR - yearStart);
-const ageNewest = Math.max(0, CURRENT_YEAR - yearEnd);
-let index = 0;
-if (built < 1000 || priceEur > 500000 || hp > 800 || ageOldest >= 50) index = 5;
-else if (built < 5000 || (priceEur >= 250000 && priceEur <= 500000) || hp > 600 || ageOldest >= 35) index = 4;
-else if (built < 15000 || (priceEur >= 150000 && priceEur <= 250000) || hp > 400 || ageOldest >= 25) index = 3;
-else if (built < 50000 || (priceEur >= 80000 && priceEur <= 150000) || hp > 300 || ageOldest >= 15) index = 2;
-else if (built < 100000 || (priceEur >= 50000 && priceEur <= 80000) || hp > 200 || ageOldest >= 10) index = 1;
-const isPrestige = Boolean(car.prestigeBrand) || PRESTIGE_BRANDS.includes(make);
-let gotBonus = false;
-if (isPrestige && index >= 2 && index < 5) { index += 1; gotBonus = true; }
-return { tier: TIERS[index], yearStart, yearEnd, ageOldest, ageNewest, built, priceEur, hp, gotBonus };
+const ys = Number(car.yearStart) || YEAR;
+const ye = Number(car.yearEnd) || ys;
+const ageOld = Math.max(0, YEAR - ys);
+const ageNew = Math.max(0, YEAR - ye);
+let idx = 0;
+if (built < 1000 || eur > 500000 || hp > 800 || ageOld >= 50) idx = 5;
+else if (built < 5000 || (eur >= 250000 && eur <= 500000) || hp > 600 || ageOld >= 35) idx = 4;
+else if (built < 15000 || (eur >= 150000 && eur <= 250000) || hp > 400 || ageOld >= 25) idx = 3;
+else if (built < 50000 || (eur >= 80000 && eur <= 150000) || hp > 300 || ageOld >= 15) idx = 2;
+else if (built < 100000 || (eur >= 50000 && eur <= 80000) || hp > 200 || ageOld >= 10) idx = 1;
+const bonus = (Boolean(car.prestigeBrand) || PRESTIGE.includes((car.make || "").toLowerCase())) && idx >= 2 && idx < 5;
+if (bonus) idx += 1;
+return { tier: TIERS[idx], ys: ys, ye: ye, ageOld: ageOld, ageNew: ageNew, built: built, eur: eur, hp: hp, bonus: bonus };
 }
-async function askModel(model, apiKey, prompt, dataUrl) {
+async function ask(model, key, prompt, url) {
 const ctrl = new AbortController();
-const timer = setTimeout(() => ctrl.abort(), 15000);
+const t = setTimeout(() => ctrl.abort(), 15000);
 try {
-const res = await fetch(API_URL, {
-method: "POST",
-signal: ctrl.signal,
-headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
-body: JSON.stringify({ model, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: dataUrl } }] }] })
+const r = await fetch(API_URL, {
+method: "POST", signal: ctrl.signal,
+headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+body: JSON.stringify({ model: model, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: url } }] }] })
 });
-const data = await res.json();
-if (!res.ok || data.error) throw new Error(data?.error?.message || `HTTP ${res.status}`);
-return data?.choices?.[0]?.message?.content || "";
-} finally {
-clearTimeout(timer);
+const j = await r.json();
+if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ("HTTP " + r.status));
+return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+} finally { clearTimeout(t); }
 }
-}
-document.getElementById("scanBtn").onclick = async () => {
-const apiKey = (localStorage.getItem("openrouterKey") || "").trim();
-if (!apiKey) return alert("Paste and save your OpenRouter key first.");
-if (!cam.videoWidth) return alert("Wait for the camera preview to appear first.");
-const card = document.getElementById("card");
-const badge = document.getElementById("badge");
-const points = document.getElementById("points");
-const carName = document.getElementById("carName");
-const genLine = document.getElementById("genLine");
-const details = document.getElementById("details");
-const { dataUrl, nightBoost } = captureWithNightBoost();
-card.style.display = "block";
-card.style.borderColor = "#2e2e3a";
-badge.textContent = "CHECKING...";
-badge.style.color = "#e5e7eb";
-points.textContent = "";
-carName.textContent = "";
-genLine.textContent = "";
-details.textContent = `Mode: ${nightBoost}`;
-const prompt = 'Identify the main car in this photo by GENERATION and CHASSIS CODE (not a single random model year). Give all stats specifically for that generation/chassis code. Reply with ONLY JSON: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
-let lastErr = "";
+$("scanBtn").onclick = async () => {
+const key = (localStorage.getItem("openrouterKey") || "").trim();
+if (!key) { toggleHelp(true); return alert("Tap Need a key? to get your free key first."); }
+if (!$("cam").videoWidth) return alert("Wait for the camera preview first.");
+const shot = snapFrame();
+$("card").style.display = "block";
+$("card").style.borderColor = "#2e2e3a";
+$("badge").textContent = "CHECKING...";
+$("badge").style.color = "#e5e7eb";
+$("points").textContent = $("carName").textContent = $("genLine").textContent = "";
+$("details").textContent = "Mode: " + shot.mode;
+const prompt = 'Identify the main car by GENERATION and CHASSIS CODE (not one random year). Give stats for that generation/chassis. Reply ONLY JSON: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
+let errMsg = "";
 for (let i = 0; i < MODELS.length; i++) {
-details.textContent = `Mode: ${nightBoost} • Try ${i + 1}/${MODELS.length}`;
+$("details").textContent = "Mode: " + shot.mode + " • Try " + (i + 1) + "/" + MODELS.length;
 try {
-const text = await askModel(MODELS[i], apiKey, prompt, dataUrl);
-const start = text.indexOf("{");
-const end = text.lastIndexOf("}");
-if (start === -1 || end === -1) { lastErr = "Model did not return JSON."; continue; }
-const car = JSON.parse(text.slice(start, end + 1));
-const resScore = scoreRarity(car);
-card.style.borderColor = resScore.tier.color;
-badge.textContent = resScore.tier.name;
-badge.style.color = resScore.tier.color;
-points.textContent = `${resScore.tier.points}\nPOINTS`;
-points.style.color = resScore.tier.color;
-carName.textContent = `${car.make || "Unknown"} ${car.model || "car"}`.trim();
-genLine.textContent = `${car.generation || "Unknown gen"} • Chassis: ${car.chassisCode || "Unknown"} (${resScore.yearStart}–${resScore.yearEnd})`;
-const lines = [
-`• Generation: ${car.generation || "Unknown"} (${resScore.yearStart}–${resScore.yearEnd})`,
-`• Chassis code: ${car.chassisCode || "Unknown"}`,
-`• Built (chassis): ~${resScore.built.toLocaleString()}`,
-`• Price (gen): ~€${resScore.priceEur.toLocaleString()}`,
-`• Power (gen): ~${resScore.hp} hp`,
-`• Age (gen): ${resScore.ageNewest}–${resScore.ageOldest} yrs`,
-`• Shot: ${nightBoost}`
-];
-if (resScore.gotBonus) lines.push("• Prestige brand bonus (+1 tier)");
-details.textContent = lines.join("\n");
+const txt = await ask(MODELS[i], key, prompt, shot.url);
+const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+if (a < 0 || b < 0) { errMsg = "Model did not return JSON."; continue; }
+const car = JSON.parse(txt.slice(a, b + 1));
+const s = score(car);
+$("card").style.borderColor = s.tier.color;
+$("badge").textContent = s.tier.name;
+$("badge").style.color = s.tier.color;
+$("points").textContent = s.tier.points + "\nPOINTS";
+$("points").style.color = s.tier.color;
+$("carName").textContent = ((car.make || "Unknown") + " " + (car.model || "car")).trim();
+$("genLine").textContent = (car.generation || "Unknown gen") + " • Chassis: " + (car.chassisCode || "Unknown") + " (" + s.ys + "–" + s.ye + ")";
+$("details").textContent = [
+"• Generation: " + (car.generation || "Unknown") + " (" + s.ys + "–" + s.ye + ")",
+"• Chassis code: " + (car.chassisCode || "Unknown"),
+"• Built (chassis): ~" + s.built.toLocaleString(),
+"• Price (gen): ~€" + s.eur.toLocaleString(),
+"• Power (gen): ~" + s.hp + " hp",
+"• Age (gen): " + s.ageNew + "–" + s.ageOld + " yrs",
+"• Shot: " + shot.mode + (s.bonus ? "\n• Prestige brand bonus (+1 tier)" : "")
+].join("\n");
 return;
-} catch (err) {
-lastErr = err.name === "AbortError" ? "Timed out after 15s" : (err.message || "Request failed");
+} catch (e) { errMsg = e.name === "AbortError" ? "Timed out after 15s" : (e.message || "Request failed"); }
 }
-}
-badge.textContent = "FAILED";
-badge.style.color = "#f87171";
-details.textContent = lastErr;
+$("badge").textContent = "FAILED";
+$("badge").style.color = "#f87171";
+$("details").textContent = errMsg;
 };
 </script>
 </body>
