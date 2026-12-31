@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Car Rarity Scanner</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #111; color: #fff; margin: 0; padding: 16px; text-align: center; }
+    video { width: 100%; max-width: 420px; border-radius: 14px; background: #000; }
+    button, input { font-size: 16px; padding: 12px 14px; border-radius: 10px; border: none; margin: 8px 4px; }
+    button { background: #2563eb; color: #fff; font-weight: 700; }
+    input { width: 70%; max-width: 280px; }
+    #card { margin: 14px auto; max-width: 420px; padding: 16px; border-radius: 14px; background: #1f2937; display: none; }
+    #badge { font-size: 28px; font-weight: 900; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <h2>Car Rarity Scanner</h2>
+
+  <div>
+    <input id="keyInput" type="password" placeholder="Paste OpenRouter key once" />
+    <button id="saveKey">Save</button>
+  </div>
+
+  <video id="cam" autoplay playsinline muted></video>
+  <canvas id="snap" hidden></canvas>
+  <div><button id="scanBtn">Identify Car</button></div>
+
+  <div id="card">
+    <div id="badge"></div>
+    <div id="carName"></div>
+    <div id="details"></div>
+  </div>
+
+  <script>
+    // If this model ever gets busy, swap it for "google/gemma-4-26b-a4b-it:free"
+    const MODEL = "nvidia/nemotron-3.5-super-vl:free";
+
+    // Change these numbers or brand lists anytime to match your own rules
+    const RULES = {
+      legendary: { maxBuilt: 500, brands: ["bugatti", "pagani", "koenigsegg"] },
+      mythic:    { maxBuilt: 2500, brands: ["ferrari", "lamborghini", "mclaren"] },
+      veryRare:  { maxBuilt: 15000, brands: ["aston martin", "lotus"] },
+      rare:      { maxBuilt: 60000, brands: ["porsche", "alfa romeo"] }
+    };
+
+    const keyInput = document.getElementById("keyInput");
+    keyInput.value = localStorage.getItem("openrouterKey") || "";
+    document.getElementById("saveKey").onclick = () => {
+      localStorage.setItem("openrouterKey", keyInput.value.trim());
+      alert("Saved on this phone.");
+    };
+
+    const cam = document.getElementById("cam");
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+      .then(stream => { cam.srcObject = stream; })
+      .catch(() => alert("Camera needs HTTPS and camera permission."));
+
+    function scoreRarity(car) {
+      const make = (car.make || "").toLowerCase();
+      const built = Number(car.estimatedUnitsBuilt) || 999999;
+      if (built <= RULES.legendary.maxBuilt || RULES.legendary.brands.includes(make)) return ["LEGENDARY", "#f59e0b"];
+      if (built <= RULES.mythic.maxBuilt || RULES.mythic.brands.includes(make)) return ["MYTHIC", "#ec4899"];
+      if (built <= RULES.veryRare.maxBuilt || RULES.veryRare.brands.includes(make)) return ["VERY RARE", "#a855f7"];
+      if (built <= RULES.rare.maxBuilt || RULES.rare.brands.includes(make)) return ["RARE", "#38bdf8"];
+      return ["COMMON (skip logging)", "#9ca3af"];
+    }
+
+    document.getElementById("scanBtn").onclick = async () => {
+      const apiKey = localStorage.getItem("openrouterKey");
+      if (!apiKey) return alert("Paste and save your OpenRouter key first.");
+      if (!cam.videoWidth) return alert("Wait for the camera preview to appear first.");
+
+      const badge = document.getElementById("badge");
+      const carName = document.getElementById("carName");
+      const details = document.getElementById("details");
+      document.getElementById("card").style.display = "block";
+      badge.textContent = "CHECKING...";
+      badge.style.color = "#e5e7eb";
+      carName.textContent = "";
+      details.textContent = "";
+
+      const snap = document.getElementById("snap");
+      snap.width = cam.videoWidth;
+      snap.height = cam.videoHeight;
+      snap.getContext("2d").drawImage(cam, 0, 0);
+      const dataUrl = snap.toDataURL("image/jpeg", 0.8);
+
+      const prompt = 'Identify the main car in this photo. Reply with ONLY valid JSON (no markdown fences): {"make":"","model":"","yearRange":"","estimatedUnitsBuilt":0}';
+      try {
+        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: MODEL,
+            messages: [{
+              role: "user",
+              content: [
+                { type: "text", text: prompt },
+                { type: "image_url", image_url: { url: dataUrl } }
+              ]
+            }]
+          })
+        });
+
+        const data = await res.json();
+        const raw = (data?.choices?.[0]?.message?.content || "{}")
+          .replace(/```json|```/g, "")
+          .trim();
+        const car = JSON.parse(raw);
+        const [label, color] = scoreRarity(car);
+
+        badge.textContent = label;
+        badge.style.color = color;
+        carName.textContent = `${car.yearRange || ""} ${car.make || "Unknown"} ${car.model || "car"}`;
+        details.textContent = `Est. built: ${car.estimatedUnitsBuilt || "unknown"}`;
+      } catch (err) {
+        badge.textContent = "TRY AGAIN";
+        badge.style.color = "#f87171";
+        details.textContent = "Could not read that reply. Aim closer at one car and tap again.";
+      }
+    };
+  </script>
+</body>
+</html>
