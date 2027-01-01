@@ -24,12 +24,12 @@ a{color:#60a5fa;font-weight:700}#closeHelp{width:100%}
 </style>
 </head>
 <body>
-<h2>ChassisCheck v19</h2>
+<h2>ChassisCheck v20</h2>
 <p>Generation &amp; chassis-code rarity checker. Inspired by Carspot.</p>
 <p>Unofficial, not affiliated with Carspot. AI-estimated specs; rarity scores differ.</p>
 <input id="key" type="password" placeholder="Paste your free OpenRouter key once">
 <div><button id="save" type="button">Save</button><button id="helpBtn" type="button">Need a key?</button><button id="curBtn" type="button">USD ($)</button></div>
-<select id="sel" aria-label="AI model"><option value="auto">Model: Auto (live free list)</option></select>
+<select id="sel" aria-label="AI model"><option value="auto">Model: Auto (smart rotation)</option></select>
 <div id="helpBox">
 <ol><li>Sign up free at <a id="orLink" target="_blank" rel="noopener noreferrer">OpenRouter</a>.</li><li>Confirm email, then Menu → Keys → Create API Key.</li><li>Paste the <strong>sk-or-v1-</strong> key above and tap <strong>Save</strong>.</li></ol>
 <button id="closeHelp" type="button">Close</button>
@@ -53,21 +53,23 @@ const FALLBACK=["google/gemma-4-26b-a4b-it:free","google/gemma-4-31b-it:free","o
 const H=["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
 const T=[["Street",15,"#9ca3af"],["Notable",40,"#22c55e"],["Scarce",90,"#3b82f6"],["Elusive",180,"#a855f7"],["Grail",360,"#ec4899"],["Unicorn",600,"#f59e0b"]];
 let cur=localStorage.getItem("ccCurrency")||"USD",last=null,busy=false,liveModels=FALLBACK.slice();
-const cool=JSON.parse(localStorage.getItem("ccCool")||"{}");
-const setCool=(m,sec)=>{cool[m]=Date.now()+sec*1000;localStorage.setItem("ccCool",JSON.stringify(cool));};
+const cool=JSON.parse(localStorage.getItem("ccCoolV20")||"{}");
+const setCool=(m,sec)=>{cool[m]=Date.now()+sec*1000;localStorage.setItem("ccCoolV20",JSON.stringify(cool));};
+const rank=m=>/^(google|qwen|meta-llama|mistralai)\//.test(m)?0:m==="openrouter/free"?1:2;
 function fillSelect(list){
 const saved=localStorage.getItem("ccModelPick")||"auto";
-$("sel").innerHTML='<option value="auto">Model: Auto (live free list)</option>'+list.map(m=>'<option value="'+m+'">'+m.replace(":free","")+' (free)</option>').join("");
+$("sel").innerHTML='<option value="auto">Model: Auto (smart rotation)</option>'+list.map(m=>'<option value="'+m+'">'+m.replace(":free","")+' (free)</option>').join("");
 $("sel").value=list.includes(saved)?saved:"auto";
 }
 $("sel").onchange=()=>localStorage.setItem("ccModelPick",$("sel").value);
 async function loadModels(){
 try{
-const c=JSON.parse(localStorage.getItem("ccModelsCache")||"null");
+const c=JSON.parse(localStorage.getItem("ccModelsV20")||"null");
 if(c&&Date.now()-c.ts<3600000&&c.list.length){liveModels=c.list;fillSelect(liveModels);return;}
 const j=await (await fetch(MODS)).json();
 const ids=(j&&j.data||[]).filter(x=>x&&typeof x.id==="string"&&(x.id.endsWith(":free")||x.id==="openrouter/free")&&((x.architecture&&x.architecture.input_modalities)||[]).includes("image")).map(x=>x.id);
-if(ids.length){if(!ids.includes("openrouter/free"))ids.push("openrouter/free");liveModels=ids.slice(0,6);localStorage.setItem("ccModelsCache",JSON.stringify({ts:Date.now(),list:liveModels}));}
+ids.sort((a,b)=>rank(a)-rank(b));
+if(ids.length){if(!ids.includes("openrouter/free"))ids.push("openrouter/free");liveModels=ids.slice(0,20);localStorage.setItem("ccModelsV20",JSON.stringify({ts:Date.now(),list:liveModels}));}
 }catch{}
 fillSelect(liveModels);
 }
@@ -82,7 +84,8 @@ $("pts").textContent=p+"\nPTS";$("pts").style.color=c;
 $("name").textContent=((car.make||"Unknown")+" "+(car.model||"car")).trim();
 $("gen").textContent=(car.generation||"?")+" • "+(car.chassisCode||"?")+" ("+s.ys+"–"+s.ye+")";
 $("det").textContent=["• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Angle: "+(car.angle||"?"),"• Model: "+model.replace(":free",""),"• Photo: "+mode+" ("+secs+"s)"+(s.lv?"\n• Low-volume (+1)":"")+(s.b?"\n• Heritage (+1)":"")].join("\n");
-}async function loadRef(car){
+}
+async function loadRef(car){
 const img=$("refImg");img.style.display="none";img.removeAttribute("src");
 const ang=(car.angle||"").replace(/[^a-z-]/gi," ").trim();
 const qs=[[car.make,car.model,car.chassisCode,ang].filter(Boolean).join(" "),[car.make,car.model,ang].filter(Boolean).join(" "),[car.make,car.model].filter(Boolean).join(" ")];
@@ -99,7 +102,7 @@ if(hit){img.src=hit.thumburl||hit.url;img.style.display="block";return;}
 syncC();$("curBtn").onclick=()=>{cur=cur==="USD"?"EUR":"USD";localStorage.setItem("ccCurrency",cur);syncC();draw();};
 const help=f=>{const o=typeof f==="boolean"?f:$("helpBox").style.display!=="block";$("helpBox").style.display=o?"block":"none";$("helpBtn").textContent=o?"Hide steps":"Need a key?";};
 $("helpBtn").onclick=()=>help();$("closeHelp").onclick=()=>help(false);
-const stat=()=>{const k=(localStorage.getItem("openrouterKey")||"").trim();$("stat").textContent=k.startsWith("sk-or-")?"Key saved • Gentle night boost ready":"No key saved — tap Need a key?";};
+const stat=()=>{const k=(localStorage.getItem("openrouterKey")||"").trim();$("stat").textContent=k.startsWith("sk-or-")?"Key saved • Smart model rotation ready":"No key saved — tap Need a key?";};
 $("key").value=localStorage.getItem("openrouterKey")||"";stat();
 $("save").onclick=()=>{const v=$("key").value.trim();localStorage.setItem("openrouterKey",v);stat();if(v.startsWith("sk-or-"))help(false);};
 function processSource(src,w,h){
@@ -137,13 +140,17 @@ const r=await fetch(API,{method:"POST",signal:ct.signal,headers:{"Content-Type":
 const j=await r.json();
 if(!r.ok||j.error){
 const msg=String((j.error&&j.error.metadata&&j.error.metadata.raw)||(j.error&&j.error.message)||r.status);
-if(r.status===429||/rate/i.test(msg))setCool(m,35);
-if(/not a valid model/i.test(msg))setCool(m,86400);
+if(/unavailable|safety/i.test(msg))setCool(m,600);
+else if(r.status===429||/rate/i.test(msg))setCool(m,45);
+else if(/not a valid model/i.test(msg))setCool(m,86400);
 throw new Error(m.replace(":free","")+": "+msg.slice(0,75));
 }
 const car=pullJson(j.choices&&j.choices[0]&&j.choices[0].message);
 if(!car)throw new Error(m.replace(":free","")+": No JSON");
 return car;
+}catch(e){
+if(e.name==="AbortError")setCool(m,600);
+throw e;
 }finally{clearTimeout(tm);}
 }
 async function identifyShot(sh){
@@ -155,7 +162,7 @@ $("card").style.display="block";$("card").style.borderColor="#2e2e3a";$("badge")
 $("pts").textContent=$("gen").textContent="";$("name").textContent="Photo frozen — you can put your phone down now.";
 const pick=$("sel").value,fast=localStorage.getItem("ccFastModel"),now=Date.now();
 const base=pick!=="auto"?[pick]:(fast&&liveModels.includes(fast)?[fast,...liveModels.filter(x=>x!==fast)]:liveModels);
-const ready=base.filter(m=>!(cool[m]>now)),order=(ready.length?ready:base).slice(0,3);
+const ready=base.filter(m=>!(cool[m]>now)),order=(ready.length?ready:base).slice(0,6);
 const p='Identify main car by GENERATION, CHASSIS CODE, and camera angle ("front","rear","side","three-quarter"). Count units for that chassis only. Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","angle":"front","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
 const errs=[];
 for(let i=0;i<order.length;i++){
@@ -169,7 +176,7 @@ draw();loadRef(car);busy=false;return;
 }catch(e){errs.push(e.name==="AbortError"?m.replace(":free","")+": Timed out":e.message);}
 }
 $("badge").textContent="FAILED";$("badge").style.color="#f87171";$("name").textContent="";
-$("det").textContent=errs.join("\n")+"\nWait ~35s and tap again.";
+$("det").textContent=errs.join("\n")+"\nTap Upload Photo again to try the next ready models.";
 busy=false;
 }
 $("snapBtn").onclick=()=>{
@@ -186,4 +193,3 @@ im.src=u;
 </script>
 </body>
 </html>
-
