@@ -21,7 +21,7 @@ input,select,button,.camBtn{font-size:14px;border-radius:11px;border:1px solid #
 .row{display:flex;gap:6px;margin-top:4px}
 .row>*{flex:1;margin:0}
 button,.camBtn{background:#22c55e;color:#041108;font-weight:800;border-color:#22c55e;cursor:pointer;display:inline-block}
-.ghost,#helpBtn,#curBtn,#closeHelp,#pickBtn{background:#0f1d15;color:#86efac;border-color:#1f4730;font-weight:700}
+#helpBtn,#curBtn,#closeHelp,#pickBtn{background:#0f1d15;color:#86efac;border-color:#1f4730;font-weight:700}
 video,#shotPrev{width:100%;max-height:240px;object-fit:cover;border-radius:12px;background:#000;border:1px solid #163322;display:block;margin:0 auto 8px}
 #shotPrev{display:none}
 #helpBox,#card{background:#0b120e;border:1.5px solid #163322;border-radius:16px;padding:13px;margin-bottom:10px;display:none;text-align:left;font-size:13px;line-height:1.5}
@@ -40,28 +40,28 @@ video,#shotPrev{width:100%;max-height:240px;object-fit:cover;border-radius:12px;
 <body>
 <div id="app">
 <header>
-<h2>ChassisCheck<span class="tag">v22</span></h2>
+<h2>ChassisCheck<span class="tag">v24</span></h2>
 <p>Generation &amp; chassis-code rarity checker. Inspired by Carspot.</p>
 <p class="disc">Unofficial, not affiliated with Carspot. AI-estimated specs; rarity scores differ.</p>
 </header>
 <div class="panel">
-<input id="key" type="password" placeholder="Paste free Google AI Studio key (AIza...)">
+<input id="key" type="password" placeholder="Paste your free Groq key (gsk_...)">
 <div class="row">
 <button id="save" type="button">Save Key</button>
 <button id="helpBtn" type="button">Need a key?</button>
 <button id="curBtn" type="button">USD ($)</button>
 </div>
 <select id="sel" aria-label="AI model">
-<option value="gemini-2.5-flash">Gemini 2.5 Flash (fast, default)</option>
-<option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (fastest)</option>
+<option value="meta-llama/llama-4-scout-17b-16e-instruct">Llama 4 Scout 17B (fastest)</option>
+<option value="meta-llama/llama-4-maverick-17b-128e-instruct">Llama 4 Maverick 17B (detailed)</option>
 </select>
 <p id="stat"></p>
 </div>
 <div id="helpBox">
 <ol>
-<li>Open <a id="aiLink" target="_blank" rel="noopener noreferrer">Google AI Studio</a> and sign in.</li>
-<li>Tap <strong>Get API key</strong> → <strong>Create API key</strong> (free, no card needed).</li>
-<li>Copy the key starting with <strong>AIza</strong>, paste above, and tap <strong>Save Key</strong>.</li>
+<li>Open <a id="groqLink" target="_blank" rel="noopener noreferrer">Groq Console</a> (with a parent's okay if needed) and sign up free.</li>
+<li>Tap <strong>API Keys</strong> → <strong>Create API Key</strong> (no credit card needed).</li>
+<li>Copy the key starting with <strong>gsk_</strong>, paste above, and tap <strong>Save Key</strong>.</li>
 </ol>
 <button id="closeHelp" type="button">Close</button>
 </div>
@@ -83,16 +83,16 @@ video,#shotPrev{width:100%;max-height:240px;object-fit:cover;border-radius:12px;
 </div>
 </div>
 <script>
-const GEM_BASE=["https:","","https://googleapis.com","v1beta","models"].join("/");
-const WIKI=["https:","","commons.wikimedia.org","w","api.php"].join("/");
+const API="https://groq.com";
+const WIKI="https://wikimedia.org";
 const $=i=>document.getElementById(i),YR=new Date().getFullYear();
-$("aiLink").href=["https:","","https://google.com","app","apikey"].join("/");
-const MODELS=["gemini-2.5-flash","gemini-2.5-flash-lite"];
+$("groqLink").href="https://groq.com";
+const MODELS=["meta-llama/llama-4-scout-17b-16e-instruct","meta-llama/llama-4-maverick-17b-128e-instruct"];
 const H=["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
 const T=[["Street",15,"#86efac"],["Notable",40,"#4ade80"],["Scarce",90,"#22c55e"],["Elusive",180,"#16a34a"],["Grail",360,"#a3e635"],["Unicorn",600,"#bef264"]];
 let cur=localStorage.getItem("ccCurrency")||"USD",last=null,busy=false;
-$("sel").value=MODELS.includes(localStorage.getItem("ccGemModel"))?localStorage.getItem("ccGemModel"):MODELS[0];
-$("sel").onchange=()=>localStorage.setItem("ccGemModel",$("sel").value);
+$("sel").value=MODELS.includes(localStorage.getItem("ccGroqModel"))?localStorage.getItem("ccGroqModel"):MODELS[0];
+$("sel").onchange=()=>localStorage.setItem("ccGroqModel",$("sel").value);
 navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}}).then(s=>{$("cam").srcObject=s;}).catch(()=>{$("cam").style.display="none";$("stat").textContent="Camera blocked — use Upload Photo.";});
 const fmt=e=>cur==="USD"?"~$"+(Math.round(e*1.15/500)*500).toLocaleString():"~€"+Math.round(e).toLocaleString();
 const syncC=()=>{$("curBtn").textContent=cur==="USD"?"USD ($)":"EUR (€)";};
@@ -102,7 +102,7 @@ $("card").style.borderColor=c;$("badge").textContent=n;$("badge").style.color=c;
 $("pts").textContent=p+"\nPTS";$("pts").style.color=c;
 $("name").textContent=((car.make||"Unknown")+" "+(car.model||"car")).trim();
 $("gen").textContent=(car.generation||"?")+" • "+(car.chassisCode||"?")+" ("+s.ys+"–"+s.ye+")";
-$("det").textContent=["• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Angle: "+(car.angle||"?"),"• Model: "+model,"• Photo: "+mode+" ("+secs+"s)"+(s.lv?"\n• Low-volume (+1)":"")+(s.b?"\n• Heritage (+1)":"")].join("\n");
+$("det").textContent=["• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Angle: "+(car.angle||"?"),"• Model: "+model.split("/")[1],"• Photo: "+mode+" ("+secs+"s)"+(s.lv?"\n• Low-volume (+1)":"")+(s.b?"\n• Heritage (+1)":"")].join("\n");
 }
 async function loadRef(car){
 const img=$("refImg");img.style.display="none";img.removeAttribute("src");
@@ -121,9 +121,9 @@ if(hit){img.src=hit.thumburl||hit.url;img.style.display="block";return;}
 syncC();$("curBtn").onclick=()=>{cur=cur==="USD"?"EUR":"USD";localStorage.setItem("ccCurrency",cur);syncC();draw();};
 const help=f=>{const o=typeof f==="boolean"?f:$("helpBox").style.display!=="block";$("helpBox").style.display=o?"block":"none";$("helpBtn").textContent=o?"Hide steps":"Need a key?";};
 $("helpBtn").onclick=()=>help();$("closeHelp").onclick=()=>help(false);
-const stat=()=>{const k=(localStorage.getItem("geminiKey")||"").trim();$("stat").textContent=k.startsWith("AIza")?"Key saved • Direct fast scan ready":"Paste a free AIza... key from Need a key?";};
-$("key").value=localStorage.getItem("geminiKey")||"";stat();
-$("save").onclick=()=>{const v=$("key").value.trim();localStorage.setItem("geminiKey",v);stat();if(v.startsWith("AIza"))help(false);};
+const stat=()=>{const k=(localStorage.getItem("groqKey")||"").trim();$("stat").textContent=k.startsWith("gsk_")?"Groq key saved • Fast direct scan ready":"No key saved — tap Need a key?";};
+$("key").value=localStorage.getItem("groqKey")||"";stat();
+$("save").onclick=()=>{const v=$("key").value.trim();localStorage.setItem("groqKey",v);stat();if(v.startsWith("gsk_"))help(false);};
 function processSource(src,w,h){
 const sc=Math.min(1,768/Math.max(w,h)),c=$("snap");
 c.width=Math.max(1,Math.round(w*sc));c.height=Math.max(1,Math.round(h*sc));
@@ -144,34 +144,35 @@ const lv=built<15000&&eur<50000&&i<5;if(lv)i++;
 const b=(Boolean(car.prestigeBrand)||H.includes((car.make||"").toLowerCase()))&&i>=2&&i<5;if(b)i++;
 return{t:T[i],ys,ye,ao,an,built,eur,hp,b,lv};
 }
-async function askGemini(m,k,p,dataUrl){
-const b64=dataUrl.split(",")[1]||"";
-const url=GEM_BASE+"/"+m+":generateContent?key="+encodeURIComponent(k);
-const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:p},{inlineData:{mimeType:"image/jpeg",data:b64}}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}})});
+async function askGroq(m,k,p,u){
+const ct=new AbortController(),tm=setTimeout(()=>ct.abort(),10000);
+try{
+const r=await fetch(API,{method:"POST",signal:ct.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:m,temperature:0,max_tokens:350,response_format:{type:"json_object"},messages:[{role:"user",content:[{type:"text",text:p},{type:"image_url",image_url:{url:u}}]}]})});
 const j=await r.json();
-if(!r.ok||j.error)throw new Error(m+": "+((j.error&&j.error.message)||r.status));
-const txt=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(x=>x.text||"").join("");
+if(!r.ok||j.error)throw new Error(m.split("/")[1]+": "+((j.error&&j.error.message)||r.status).slice(0,80));
+const txt=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"";
 const a=txt.indexOf("{"),b=txt.lastIndexOf("}");
-if(a<0||b<0)throw new Error(m+": No JSON");
+if(a<0||b<0)throw new Error(m.split("/")[1]+": No JSON");
 return JSON.parse(txt.slice(a,b+1));
+}finally{clearTimeout(tm);}
 }
 async function identifyShot(sh){
-const k=(localStorage.getItem("geminiKey")||"").trim();
-if(!k){help(true);busy=false;return alert("Tap Need a key? to paste a free AIza... key first.");}
+const k=(localStorage.getItem("groqKey")||"").trim();
+if(!k){help(true);busy=false;return alert("Tap Need a key? to paste a free gsk_... key first.");}
 const t0=performance.now();last=null;$("refImg").style.display="none";
 $("shotPrev").src=sh.url;$("shotPrev").style.display="block";
 $("card").style.display="block";$("card").style.borderColor="#166534";$("badge").textContent="CHECKING...";$("badge").style.color="#4ade80";
 $("pts").textContent=$("gen").textContent="";$("name").textContent="Photo frozen — you can put your phone down now.";
 const pick=$("sel").value,order=[pick,...MODELS.filter(x=>x!==pick)];
-const p='Identify main car by GENERATION, CHASSIS CODE, and camera angle ("front","rear","side","three-quarter"). Count units for that chassis only. Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Chevrolet","model":"Corvette","generation":"8th gen","chassisCode":"C8","angle":"three-quarter","yearStart":2020,"yearEnd":2026,"chassisUnitsBuilt":180000,"priceEur":75000,"horsepower":495,"prestigeBrand":false}';
+const p='Identify main car by GENERATION, CHASSIS CODE, and camera angle ("front","rear","side","three-quarter"). Count units for that chassis only. Side cues: roofline, C-pillar, handles, vents, wheels. Reply JSON ONLY: {"make":"Chevrolet","model":"Corvette","generation":"8th gen","chassisCode":"C8","angle":"three-quarter","yearStart":2020,"yearEnd":2026,"chassisUnitsBuilt":180000,"priceEur":75000,"horsepower":495,"prestigeBrand":false}';
 const errs=[];
 for(const m of order){
-$("det").textContent="Trying "+m+" • "+sh.mode;
+$("det").textContent="Trying "+m.split("/")[1]+" • "+sh.mode;
 try{
-const car=await askGemini(m,k,p,sh.url);
+const car=await askGroq(m,k,p,sh.url);
 last={car,s:score(car),mode:sh.mode,secs:((performance.now()-t0)/1000).toFixed(1),model:m};
 draw();loadRef(car);busy=false;return;
-}catch(e){errs.push(e.message);}
+}catch(e){errs.push(e.name==="AbortError"?m.split("/")[1]+": Timed out":e.message);}
 }
 $("badge").textContent="FAILED";$("badge").style.color="#f87171";$("name").textContent="";
 $("det").textContent=errs.join("\n");
