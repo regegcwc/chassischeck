@@ -38,7 +38,7 @@ a{color:#60a5fa;font-weight:700}#closeHelp{width:100%}
 <option value="openrouter/free">OpenRouter Free Router</option>
 </select>
 <div id="helpBox">
-<ol><li>Sign up free at <a href="https://openrouter.ai" target="_blank" rel="noopener noreferrer">OpenRouter</a>.</li><li>Confirm email, then Menu → Keys → Create API Key.</li><li>Paste the <strong>sk-or-v1-</strong> key above and tap <strong>Save</strong>.</li></ol>
+<ol><li>Sign up free at <a id="orLink" target="_blank" rel="noopener noreferrer">OpenRouter</a>.</li><li>Confirm email, then Menu → Keys → Create API Key.</li><li>Paste the <strong>sk-or-v1-</strong> key above and tap <strong>Save</strong>.</li></ol>
 <button id="closeHelp" type="button">Close</button>
 </div>
 <p id="stat"></p>
@@ -48,7 +48,8 @@ a{color:#60a5fa;font-weight:700}#closeHelp{width:100%}
 <div><button id="torch" type="button">Flash: OFF</button><button id="scan" type="button">Identify Car</button></div>
 <div id="card"><div id="top"><div id="badge"></div><div id="pts"></div></div><div id="name"></div><div id="gen"></div><div id="det"></div></div>
 <script>
-const API="https://openrouter.ai",$=i=>document.getElementById(i),YR=new Date().getFullYear();
+const ORIGIN=["https:","","openrouter.ai"].join("/"),API=[ORIGIN,"api","v1","chat","completions"].join("/"),$=i=>document.getElementById(i),YR=new Date().getFullYear();
+$("orLink").href=ORIGIN;
 const M=["google/gemma-4-26b-a4b-it:free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3-nano-omni-30b-a3b:free","openrouter/free"];
 const H=["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
 const T=[["Street",15,"#9ca3af"],["Notable",40,"#22c55e"],["Scarce",90,"#3b82f6"],["Elusive",180,"#a855f7"],["Grail",360,"#ec4899"],["Unicorn",600,"#f59e0b"]];
@@ -81,10 +82,9 @@ if(hwZ&&trk){try{await trk.applyConstraints({advanced:[{zoom:z}]});$("cam").styl
 $("cam").style.transform="scale("+z+")";
 };
 $("torch").onclick=async()=>{
-const caps=trk&&trk.getCapabilities?trk.getCapabilities():{};
-if(!caps.torch){$("stat").textContent="Web flash unsupported — use phone flashlight.";return;}
-fl=!fl;try{await trk.applyConstraints({advanced:[{torch:fl}]});$("torch").textContent=fl?"Flash: ON":"Flash: OFF";$("torch").classList.toggle("on",fl);}
-catch{fl=false;$("stat").textContent="Could not toggle flash.";}
+fl=!fl;
+try{if(!trk)throw 0;await trk.applyConstraints({advanced:[{torch:fl}]});$("torch").textContent=fl?"Flash: ON":"Flash: OFF";$("torch").classList.toggle("on",fl);}
+catch{fl=false;$("torch").textContent="Flash: N/A";$("torch").classList.remove("on");$("stat").textContent="Browser blocks LED flash — turn on phone flashlight from Quick Settings.";}
 };
 function snap(){
 const v=$("cam"),c=$("snap"),vw=v.videoWidth,vh=v.videoHeight,dz=hwZ?1:z;
