@@ -6,7 +6,8 @@
 <title>ChassisCheck</title>
 <style>
 body{font-family:system-ui,sans-serif;background:#0b0b0e;color:#fff;margin:0;padding:14px;text-align:center}
-h2{margin:0 0 4px}#sub{font-size:13px;color:#9ca3af;margin:0 auto 10px;max-width:390px}
+h2{margin:0 0 4px}#sub,#disc{font-size:12px;color:#9ca3af;margin:0 auto 6px;max-width:390px;line-height:1.4}
+#disc{color:#a1a1aa;margin-bottom:10px}
 video{width:100%;max-width:420px;border-radius:14px;background:#000}
 button,input{font-size:15px;padding:11px 13px;border-radius:10px;border:none;margin:5px 2px}
 button{background:#2563eb;color:#fff;font-weight:700}#helpBtn,#curBtn,#closeHelp{background:#374151}
@@ -21,7 +22,8 @@ input{width:90%;max-width:390px;box-sizing:border-box}#status{font-size:12px;col
 </head>
 <body>
 <h2>ChassisCheck</h2>
-<p id="sub">Generation &amp; chassis-code rarity checker for any car-logging app. Inspired by Car Spot.</p>
+<p id="sub">Generation &amp; chassis-code rarity checker for any car-logging app. Inspired by Carspot.</p>
+<p id="disc">Unofficial and not affiliated with Carspot. Specs are AI estimates, and rarity scores differ from the app.</p>
 <input id="keyInput" type="password" placeholder="Paste your free OpenRouter key once">
 <div><button id="saveKey" type="button">Save</button><button id="helpBtn" type="button">Need a key?</button><button id="curBtn" type="button">USD ($)</button></div>
 <div id="helpBox">
@@ -55,7 +57,7 @@ $("card").style.borderColor=s.t.c;$("badge").textContent=s.t.n;$("badge").style.
 $("points").textContent=s.t.p+"\nPTS";$("points").style.color=s.t.c;
 $("carName").textContent=((car.make||"Unknown")+" "+(car.model||"car")).trim();
 $("genLine").textContent=(car.generation||"?")+" • Chassis: "+(car.chassisCode||"?")+" ("+s.ys+"–"+s.ye+")";
-$("details").textContent=["• Gen: "+(car.generation||"?")+" ("+s.ys+"–"+s.ye+")","• Chassis: "+(car.chassisCode||"?"),"• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Shot: "+mode+" ("+secs+"s)"+(s.b?"\n• Heritage bump (+1 tier)":"")].join("\n");
+$("details").textContent=["• Gen: "+(car.generation||"?")+" ("+s.ys+"–"+s.ye+")","• Chassis: "+(car.chassisCode||"?"),"• Built (est.): ~"+s.built.toLocaleString(),"• Price (est.): "+fmt(s.eur),"• Power (est.): ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Shot: "+mode+" ("+secs+"s)"+(s.b?"\n• Heritage bump (+1 tier)":"")].join("\n");
 }
 syncCur();$("curBtn").onclick=()=>{cur=cur==="USD"?"EUR":"USD";localStorage.setItem("ccCurrency",cur);syncCur();draw();};
 const help=f=>{const o=typeof f==="boolean"?f:$("helpBox").style.display!=="block";$("helpBox").style.display=o?"block":"none";$("helpBtn").textContent=o?"Hide steps":"Need a key?";};
