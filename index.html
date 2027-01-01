@@ -5,103 +5,123 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChassisCheck</title>
 <style>
-body{font-family:system-ui,sans-serif;background:#0b0b0e;color:#fff;margin:0;padding:14px;text-align:center}
-h2{margin:0 0 4px}#sub,#disc{font-size:12px;color:#9ca3af;margin:0 auto 6px;max-width:390px;line-height:1.4}
-#disc{color:#a1a1aa;margin-bottom:10px}
-video{width:100%;max-width:420px;border-radius:14px;background:#000}
-button,input{font-size:15px;padding:11px 13px;border-radius:10px;border:none;margin:5px 2px}
-button{background:#2563eb;color:#fff;font-weight:700}#helpBtn,#curBtn,#closeHelp{background:#374151}
-input{width:90%;max-width:390px;box-sizing:border-box}#status{font-size:12px;color:#9ca3af;margin:4px 0 8px}
-#helpBox,#card{margin:10px auto;max-width:420px;padding:14px;border-radius:14px;background:#18181f;border:2px solid #2e2e3a;display:none;text-align:left;font-size:14px;line-height:1.5}
-#helpBox a{color:#60a5fa;font-weight:700}#closeHelp{width:100%;margin-top:6px}
-#topRow{display:flex;justify-content:space-between;align-items:center}#badge{font-size:25px;font-weight:900}
-#points{font-size:15px;font-weight:800;text-align:right;white-space:pre-line}
-#carName{font-size:17px;font-weight:700;margin:6px 0 2px}#genLine{font-size:13px;color:#93c5fd;font-weight:600;margin-bottom:6px}
-#details{color:#d1d5db;white-space:pre-line}
+body{font-family:system-ui,sans-serif;background:#0b0b0e;color:#fff;margin:0;padding:12px;text-align:center}
+h2{margin:0 0 4px}p{font-size:12px;color:#9ca3af;margin:0 auto 6px;max-width:390px}
+#vw{max-width:420px;margin:0 auto;overflow:hidden;border-radius:12px;background:#000}
+video{width:100%;display:block;transform-origin:center}
+button,input,select{font-size:15px;padding:10px 12px;border-radius:10px;border:0;margin:4px 2px}
+button{background:#2563eb;color:#fff;font-weight:700}
+#helpBtn,#curBtn,#closeHelp,#torch,select{background:#374151;color:#fff}
+#torch.on{background:#eab308;color:#111}
+input,select{width:92%;max-width:390px;box-sizing:border-box}
+#zbar{display:flex;align-items:center;gap:8px;max-width:390px;margin:6px auto;font-size:13px}
+#zoom{flex:1;margin:0;padding:0;accent-color:#2563eb}
+#helpBox,#card{margin:10px auto;max-width:420px;padding:12px;border-radius:12px;background:#18181f;border:2px solid #2e2e3a;display:none;text-align:left;font-size:14px;line-height:1.45}
+a{color:#60a5fa;font-weight:700}#closeHelp{width:100%}
+#top{display:flex;justify-content:space-between;align-items:center}
+#badge{font-size:24px;font-weight:900}#pts{font-size:14px;font-weight:800;text-align:right;white-space:pre-line}
+#name{font-size:17px;font-weight:700;margin-top:6px}#gen{font-size:13px;color:#93c5fd;margin-bottom:6px}
+#det{color:#d1d5db;white-space:pre-line}
 </style>
 </head>
 <body>
 <h2>ChassisCheck</h2>
-<p id="sub">Generation &amp; chassis-code rarity checker for any car-logging app. Inspired by Carspot.</p>
-<p id="disc">Unofficial and not affiliated with Carspot. Specs are AI estimates, and rarity scores differ from the app.</p>
-<input id="keyInput" type="password" placeholder="Paste your free OpenRouter key once">
-<div><button id="saveKey" type="button">Save</button><button id="helpBtn" type="button">Need a key?</button><button id="curBtn" type="button">USD ($)</button></div>
+<p>Generation &amp; chassis-code rarity checker. Inspired by Carspot.</p>
+<p>Unofficial, not affiliated with Carspot. AI-estimated specs; rarity scores differ.</p>
+<input id="key" type="password" placeholder="Paste your free OpenRouter key once">
+<div><button id="save" type="button">Save</button><button id="helpBtn" type="button">Need a key?</button><button id="curBtn" type="button">USD ($)</button></div>
+<select id="sel" aria-label="AI model">
+<option value="auto">Model: Auto (fastest)</option>
+<option value="google/gemma-4-26b-a4b-it:free">Gemma 4 26B (free)</option>
+<option value="nvidia/nemotron-3.5-super-vl:free">Nemotron 3.5 Super VL (free)</option>
+<option value="nvidia/nemotron-3-nano-omni-30b-a3b:free">Nemotron 3 Nano Omni (free)</option>
+<option value="openrouter/free">OpenRouter Free Router</option>
+</select>
 <div id="helpBox">
-<strong>Get your free key (~1 min, $0):</strong>
-<ol>
-<li>Open <a id="orLink" target="_blank" rel="noopener noreferrer">OpenRouter</a> and sign up with any email.</li>
-<li>Confirm your email (check Junk/Spam).</li>
-<li>Menu → <strong>Keys</strong> → <strong>Create API Key</strong>.</li>
-<li>Copy the <strong>sk-or-v1-</strong> key, paste above, and tap <strong>Save</strong>.</li>
-</ol>
-<button id="closeHelp" type="button">Got it, close</button>
+<ol><li>Sign up free at <a href="https://openrouter.ai" target="_blank" rel="noopener noreferrer">OpenRouter</a>.</li><li>Confirm email, then Menu → Keys → Create API Key.</li><li>Paste the <strong>sk-or-v1-</strong> key above and tap <strong>Save</strong>.</li></ol>
+<button id="closeHelp" type="button">Close</button>
 </div>
-<div id="status"></div>
-<video id="cam" autoplay playsinline muted></video>
+<p id="stat"></p>
+<div id="vw"><video id="cam" autoplay playsinline muted></video></div>
+<div id="zbar"><span>Zoom</span><input id="zoom" type="range" min="1" max="4" step="0.1" value="1"><span id="zv">1.0x</span></div>
 <canvas id="snap" hidden></canvas>
-<div><button id="scanBtn" type="button">Identify Car</button></div>
-<div id="card"><div id="topRow"><div id="badge"></div><div id="points"></div></div><div id="carName"></div><div id="genLine"></div><div id="details"></div></div>
+<div><button id="torch" type="button">Flash: OFF</button><button id="scan" type="button">Identify Car</button></div>
+<div id="card"><div id="top"><div id="badge"></div><div id="pts"></div></div><div id="name"></div><div id="gen"></div><div id="det"></div></div>
 <script>
-const ORIGIN="https://openrouter.ai",API=ORIGIN+"/api/v1/chat/completions",$=i=>document.getElementById(i);
-$("orLink").href=ORIGIN;
-const RATE=1.15,YR=new Date().getFullYear();
-const BASE_MODELS=["google/gemma-4-26b-a4b-it:free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3-nano-omni-30b-a3b:free","openrouter/free"];
-const HER=["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
-const TIERS=[{n:"Street",p:15,c:"#9ca3af"},{n:"Notable",p:40,c:"#22c55e"},{n:"Scarce",p:90,c:"#3b82f6"},{n:"Elusive",p:180,c:"#a855f7"},{n:"Grail",p:360,c:"#ec4899"},{n:"Unicorn",p:600,c:"#f59e0b"}];
-let cur=localStorage.getItem("ccCurrency")||"USD",last=null;
-const fmt=e=>cur==="USD"?"~$"+(Math.round(e*RATE/500)*500).toLocaleString():"~€"+Math.round(e).toLocaleString();
-const syncCur=()=>{$("curBtn").textContent=cur==="USD"?"USD ($)":"EUR (€)";};
+const API="https://openrouter.ai",$=i=>document.getElementById(i),YR=new Date().getFullYear();
+const M=["google/gemma-4-26b-a4b-it:free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3-nano-omni-30b-a3b:free","openrouter/free"];
+const H=["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
+const T=[["Street",15,"#9ca3af"],["Notable",40,"#22c55e"],["Scarce",90,"#3b82f6"],["Elusive",180,"#a855f7"],["Grail",360,"#ec4899"],["Unicorn",600,"#f59e0b"]];
+let cur=localStorage.getItem("ccCurrency")||"USD",last=null,trk=null,fl=false,hwZ=false,z=1;
+$("sel").value=localStorage.getItem("ccModelPick")||"auto";
+$("sel").onchange=()=>localStorage.setItem("ccModelPick",$("sel").value);
+const fmt=e=>cur==="USD"?"~$"+(Math.round(e*1.15/500)*500).toLocaleString():"~€"+Math.round(e).toLocaleString();
+const syncC=()=>{$("curBtn").textContent=cur==="USD"?"USD ($)":"EUR (€)";};
 function draw(){
-if(!last)return;const {car,s,mode,secs}=last;
-$("card").style.borderColor=s.t.c;$("badge").textContent=s.t.n;$("badge").style.color=s.t.c;
-$("points").textContent=s.t.p+"\nPTS";$("points").style.color=s.t.c;
-$("carName").textContent=((car.make||"Unknown")+" "+(car.model||"car")).trim();
-$("genLine").textContent=(car.generation||"?")+" • Chassis: "+(car.chassisCode||"?")+" ("+s.ys+"–"+s.ye+")";
-$("details").textContent=["• Gen: "+(car.generation||"?")+" ("+s.ys+"–"+s.ye+")","• Chassis: "+(car.chassisCode||"?"),"• Built (est.): ~"+s.built.toLocaleString(),"• Price (est.): "+fmt(s.eur),"• Power (est.): ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Shot: "+mode+" ("+secs+"s)"+(s.lowVol?"\n• Low-volume chassis bump (+1 tier)":"")+(s.b?"\n• Heritage bump (+1 tier)":"")].join("\n");
+if(!last)return;const{car,s,mode,secs,model}=last,[n,p,c]=s.t;
+$("card").style.borderColor=c;$("badge").textContent=n;$("badge").style.color=c;
+$("pts").textContent=p+"\nPTS";$("pts").style.color=c;
+$("name").textContent=((car.make||"Unknown")+" "+(car.model||"car")).trim();
+$("gen").textContent=(car.generation||"?")+" • "+(car.chassisCode||"?")+" ("+s.ys+"–"+s.ye+")";
+$("det").textContent=["• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Model: "+model.replace(":free",""),"• Shot: "+mode+" "+z.toFixed(1)+"x ("+secs+"s)"+(s.lv?"\n• Low-volume (+1)":"")+(s.b?"\n• Heritage (+1)":"")].join("\n");
 }
-syncCur();$("curBtn").onclick=()=>{cur=cur==="USD"?"EUR":"USD";localStorage.setItem("ccCurrency",cur);syncCur();draw();};
+syncC();$("curBtn").onclick=()=>{cur=cur==="USD"?"EUR":"USD";localStorage.setItem("ccCurrency",cur);syncC();draw();};
 const help=f=>{const o=typeof f==="boolean"?f:$("helpBox").style.display!=="block";$("helpBox").style.display=o?"block":"none";$("helpBtn").textContent=o?"Hide steps":"Need a key?";};
 $("helpBtn").onclick=()=>help();$("closeHelp").onclick=()=>help(false);
-const stat=()=>{const k=(localStorage.getItem("openrouterKey")||"").trim();$("status").textContent=k.startsWith("sk-or-")?"Key saved • Turbo mode ready":"No key saved — tap Need a key?";};
-$("keyInput").value=localStorage.getItem("openrouterKey")||"";stat();
-$("saveKey").onclick=()=>{const v=$("keyInput").value.trim();localStorage.setItem("openrouterKey",v);stat();if(v.startsWith("sk-or-"))help(false);};
-navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}}).then(s=>{$("cam").srcObject=s;}).catch(()=>{$("status").textContent="Allow camera access in your browser.";});
+const stat=()=>{const k=(localStorage.getItem("openrouterKey")||"").trim();$("stat").textContent=k.startsWith("sk-or-")?"Key saved • Tap Identify, then put your phone down":"No key saved — tap Need a key?";};
+$("key").value=localStorage.getItem("openrouterKey")||"";stat();
+$("save").onclick=()=>{const v=$("key").value.trim();localStorage.setItem("openrouterKey",v);stat();if(v.startsWith("sk-or-"))help(false);};
+navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}}).then(s=>{
+$("cam").srcObject=s;trk=s.getVideoTracks()[0]||null;const caps=trk&&trk.getCapabilities?trk.getCapabilities():{};
+if(caps.zoom){hwZ=true;$("zoom").min=caps.zoom.min;$("zoom").max=Math.min(6,caps.zoom.max);$("zoom").step=caps.zoom.step||.1;}
+}).catch(()=>{$("stat").textContent="Allow camera access.";});
+$("zoom").oninput=async()=>{
+z=+$("zoom").value||1;$("zv").textContent=z.toFixed(1)+"x";
+if(hwZ&&trk){try{await trk.applyConstraints({advanced:[{zoom:z}]});$("cam").style.transform="none";return;}catch{hwZ=false;}}
+$("cam").style.transform="scale("+z+")";
+};
+$("torch").onclick=async()=>{
+const caps=trk&&trk.getCapabilities?trk.getCapabilities():{};
+if(!caps.torch){$("stat").textContent="Web flash unsupported — use phone flashlight.";return;}
+fl=!fl;try{await trk.applyConstraints({advanced:[{torch:fl}]});$("torch").textContent=fl?"Flash: ON":"Flash: OFF";$("torch").classList.toggle("on",fl);}
+catch{fl=false;$("stat").textContent="Could not toggle flash.";}
+};
 function snap(){
-const v=$("cam"),c=$("snap"),vw=v.videoWidth,vh=v.videoHeight,sy=Math.round(vh*0.15),sh=Math.round(vh*0.7),sc=Math.min(1,640/vw);
-c.width=Math.round(vw*sc);c.height=Math.round(sh*sc);const x=c.getContext("2d");x.drawImage(v,0,sy,vw,sh,0,0,c.width,c.height);
-const d=x.getImageData(0,0,c.width,c.height).data;let sum=0,n=0;for(let i=0;i<d.length;i+=40){sum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];n++;}
-const avg=n?sum/n:128;let mode="Normal light";
-if(avg<85){const b=avg<40?2.4:1.75;x.filter="brightness("+b+") contrast(1.3) saturate(1.15)";x.drawImage(v,0,sy,vw,sh,0,0,c.width,c.height);x.filter="none";mode="Night Boost x"+b;}
-return{url:c.toDataURL("image/jpeg",0.68),mode};
+const v=$("cam"),c=$("snap"),vw=v.videoWidth,vh=v.videoHeight,dz=hwZ?1:z;
+const sw=Math.round(vw/dz),sh=Math.round(vh*.7/dz),sx=Math.round((vw-sw)/2),sy=Math.round((vh-sh)/2),sc=Math.min(1,640/sw);
+c.width=Math.round(sw*sc);c.height=Math.round(sh*sc);const x=c.getContext("2d");x.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
+const d=x.getImageData(0,0,c.width,c.height).data;let sum=0,n=0;for(let i=0;i<d.length;i+=40){sum+=.299*d[i]+.587*d[i+1]+.114*d[i+2];n++;}
+const avg=n?sum/n:128;let mode="Normal";
+if(avg<85){const b=avg<40?2.4:1.75;x.filter="brightness("+b+") contrast(1.3) saturate(1.15)";x.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);x.filter="none";mode="Night x"+b;}
+return{url:c.toDataURL("image/jpeg",.68),mode};
 }
 function score(car){
-const built=Number(car.chassisUnitsBuilt)||999999,eur=Number(car.priceEur)||0,hp=Number(car.horsepower)||0,ys=Number(car.yearStart)||YR,ye=Number(car.yearEnd)||ys,ao=Math.max(0,YR-ys),an=Math.max(0,YR-ye);
-let i=0;
-if(built<750||eur>550000||hp>820||ao>=50)i=5;else if(built<4000||eur>=275000||hp>620||ao>=35)i=4;else if(built<12000||eur>=160000||hp>420||ao>=25)i=3;else if(built<40000||eur>=85000||hp>320||ao>=15)i=2;else if(built<90000||eur>=52000||hp>215||ao>=10)i=1;
-const lowVol=built<15000&&eur<50000&&i<5;if(lowVol)i++;
-const b=(Boolean(car.prestigeBrand)||HER.includes((car.make||"").toLowerCase()))&&i>=2&&i<5;if(b)i++;
-return{t:TIERS[i],ys,ye,ao,an,built,eur,hp,b,lowVol};
+const built=+car.chassisUnitsBuilt||999999,eur=+car.priceEur||0,hp=+car.horsepower||0,ys=+car.yearStart||YR,ye=+car.yearEnd||ys,ao=Math.max(0,YR-ys),an=Math.max(0,YR-ye);
+let i=built<750||eur>550000||hp>820||ao>=50?5:built<4000||eur>=275000||hp>620||ao>=35?4:built<12000||eur>=160000||hp>420||ao>=25?3:built<40000||eur>=85000||hp>320||ao>=15?2:built<90000||eur>=52000||hp>215||ao>=10?1:0;
+const lv=built<15000&&eur<50000&&i<5;if(lv)i++;
+const b=(Boolean(car.prestigeBrand)||H.includes((car.make||"").toLowerCase()))&&i>=2&&i<5;if(b)i++;
+return{t:T[i],ys,ye,ao,an,built,eur,hp,b,lv};
 }
-async function ask(m,k,p,u,delay,ct){
-if(delay)await new Promise((r,j)=>{const id=setTimeout(r,delay);ct.signal.addEventListener("abort",()=>{clearTimeout(id);j(new DOMException("Aborted","AbortError"));},{once:true});});
+async function ask(m,k,p,u,dl,ct){
+if(dl)await new Promise((r,j)=>{const id=setTimeout(r,dl);ct.signal.addEventListener("abort",()=>{clearTimeout(id);j(new DOMException("Aborted","AbortError"));},{once:true});});
 const r=await fetch(API,{method:"POST",signal:ct.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:m,temperature:0,max_tokens:260,messages:[{role:"user",content:[{type:"text",text:p},{type:"image_url",image_url:{url:u}}]}]})});
 const j=await r.json();
-if(!r.ok||j.error){const raw=j.error&&j.error.metadata&&j.error.metadata.raw;throw new Error(m+": "+((raw?String(raw).slice(0,90):j.error&&j.error.message)||("HTTP "+r.status)));}
+if(!r.ok||j.error){const raw=j.error&&j.error.metadata&&j.error.metadata.raw;throw new Error(m+": "+((raw?String(raw).slice(0,80):j.error&&j.error.message)||r.status));}
 const tx=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"",a=tx.indexOf("{"),b=tx.lastIndexOf("}");
 if(a<0||b<0)throw new Error(m+": No JSON");return{model:m,car:JSON.parse(tx.slice(a,b+1))};
 }
-$("scanBtn").onclick=async()=>{
+$("scan").onclick=async()=>{
 const k=(localStorage.getItem("openrouterKey")||"").trim();
 if(!k){help(true);return alert("Tap Need a key? first.");}
-if(!$("cam").videoWidth)return alert("Wait for the camera preview.");
-const fast=localStorage.getItem("ccFastModel"),order=fast?[fast,...BASE_MODELS.filter(x=>x!==fast)]:BASE_MODELS;
+if(!$("cam").videoWidth)return alert("Wait for camera.");
+const pick=$("sel").value,fast=localStorage.getItem("ccFastModel"),order=pick!=="auto"?[pick]:(fast?[fast,...M.filter(x=>x!==fast)]:M);
 const t0=performance.now(),sh=snap();last=null;
 $("card").style.display="block";$("card").style.borderColor="#2e2e3a";$("badge").textContent="CHECKING...";$("badge").style.color="#e5e7eb";
-$("points").textContent=$("genLine").textContent="";$("carName").textContent="Shot captured — you can put your phone down now.";$("details").textContent="Turbo scan • "+sh.mode;
-const p='Identify main car by GENERATION and CHASSIS CODE (count production strictly for that chassis, even for low-volume everyday cars). Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
+$("pts").textContent=$("gen").textContent="";$("name").textContent="Shot captured — you can put your phone down now.";$("det").textContent=sh.mode;
+const p='Identify main car by GENERATION and CHASSIS CODE (count units for that chassis only). Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
 const cts=order.map(()=>new AbortController()),tm=setTimeout(()=>cts.forEach(c=>c.abort()),15000);
-try{const win=await Promise.any(order.map((m,i)=>ask(m,k,p,sh.url,i*350,cts[i])));cts.forEach(c=>c.abort());localStorage.setItem("ccFastModel",win.model);last={car:win.car,s:score(win.car),mode:sh.mode,secs:((performance.now()-t0)/1000).toFixed(1)};draw();}
-catch(e){$("badge").textContent="FAILED";$("badge").style.color="#f87171";$("carName").textContent="";$("details").textContent=(e.errors||[e]).map(x=>x.name==="AbortError"?"Timed out (15s)":x.message).join("\n");}
+try{const w=await Promise.any(order.map((m,i)=>ask(m,k,p,sh.url,i*350,cts[i])));cts.forEach(c=>c.abort());if(pick==="auto")localStorage.setItem("ccFastModel",w.model);last={car:w.car,s:score(w.car),mode:sh.mode,secs:((performance.now()-t0)/1000).toFixed(1),model:w.model};draw();}
+catch(e){$("badge").textContent="FAILED";$("badge").style.color="#f87171";$("name").textContent="";$("det").textContent=(e.errors||[e]).map(x=>x.name==="AbortError"?"Timed out":x.message).join("\n");}
 finally{clearTimeout(tm);}
 };
 </script>
