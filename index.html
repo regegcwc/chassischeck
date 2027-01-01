@@ -5,75 +5,94 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChassisCheck</title>
 <style>
-body{font-family:system-ui,sans-serif;background:#0b0b0e;color:#fff;margin:0;padding:12px;text-align:center}
-h2{margin:0 0 4px}p{font-size:12px;color:#9ca3af;margin:0 auto 6px;max-width:390px}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;background:#050806;color:#ecfdf5;margin:0;padding:14px;text-align:center}
+#app{max-width:420px;margin:0 auto}
+header{background:#0b120e;border:1px solid #163322;border-radius:16px;padding:14px 12px;margin-bottom:10px}
+h2{margin:0;font-size:22px;letter-spacing:.4px;color:#4ade80}
+.tag{display:inline-block;font-size:11px;font-weight:800;background:#052e16;color:#4ade80;border:1px solid #166534;padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:middle}
+p{font-size:12px;color:#86efac;opacity:.75;margin:5px auto 0;line-height:1.4}
+.disc{color:#6b7f73;opacity:1;font-size:11px}
 input[hidden]{display:none!important}
-video,#shotPrev{width:100%;max-width:420px;max-height:240px;object-fit:cover;border-radius:12px;background:#000;display:block;margin:6px auto}
+.panel{background:#0b120e;border:1px solid #163322;border-radius:16px;padding:12px;margin-bottom:10px}
+input,select,button,.camBtn{font-size:14px;border-radius:11px;border:1px solid #1b3d29;margin:4px 2px;padding:11px 13px}
+#key,select{width:100%;margin:4px 0;background:#060c08;color:#ecfdf5;outline:none}
+#key:focus,select:focus{border-color:#22c55e}
+.row{display:flex;gap:6px;margin-top:4px}
+.row>*{flex:1;margin:0}
+button,.camBtn{background:#22c55e;color:#041108;font-weight:800;border-color:#22c55e;cursor:pointer;display:inline-block}
+.ghost,#helpBtn,#curBtn,#closeHelp,#pickBtn{background:#0f1d15;color:#86efac;border-color:#1f4730;font-weight:700}
+video,#shotPrev{width:100%;max-height:240px;object-fit:cover;border-radius:12px;background:#000;border:1px solid #163322;display:block;margin:0 auto 8px}
 #shotPrev{display:none}
-button,input,select,.camBtn{font-size:15px;padding:11px 14px;border-radius:10px;border:0;margin:4px 2px;display:inline-block;box-sizing:border-box}
-button,.camBtn{background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
-#helpBtn,#curBtn,#closeHelp,#pickBtn,select{background:#374151;color:#fff}
-#key,select{width:92%;max-width:390px}
-#helpBox,#card{margin:10px auto;max-width:420px;padding:12px;border-radius:12px;background:#18181f;border:2px solid #2e2e3a;display:none;text-align:left;font-size:14px;line-height:1.45}
-a{color:#60a5fa;font-weight:700}#closeHelp{width:100%}
+#helpBox,#card{background:#0b120e;border:1.5px solid #163322;border-radius:16px;padding:13px;margin-bottom:10px;display:none;text-align:left;font-size:13px;line-height:1.5}
+#helpBox a{color:#4ade80;font-weight:700}
+#closeHelp{width:100%;margin-top:6px}
+#stat{font-size:12px;color:#4ade80;margin:6px 0 0}
 #top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-#refImg{width:104px;height:74px;object-fit:cover;border-radius:8px;background:#111;display:none;flex-shrink:0}
-#badge{font-size:24px;font-weight:900}#pts{font-size:14px;font-weight:800;text-align:right;white-space:pre-line}
-#name{font-size:17px;font-weight:700;margin-top:6px}#gen{font-size:13px;color:#93c5fd;margin-bottom:6px}
-#det{color:#d1d5db;white-space:pre-line}
+#refImg{width:104px;height:74px;object-fit:cover;border-radius:10px;background:#050806;border:1px solid #163322;display:none;flex-shrink:0}
+#badge{font-size:23px;font-weight:900;letter-spacing:.3px}
+#pts{font-size:13px;font-weight:900;text-align:right;white-space:pre-line;background:#052e16;padding:6px 10px;border-radius:10px;border:1px solid #166534}
+#name{font-size:17px;font-weight:800;margin-top:8px;color:#ecfdf5}
+#gen{font-size:13px;color:#4ade80;font-weight:600;margin:2px 0 8px}
+#det{color:#bbf7d0;white-space:pre-line;font-size:13px;background:#060c08;border:1px solid #132a1c;border-radius:10px;padding:9px 10px}
 </style>
 </head>
 <body>
-<h2>ChassisCheck v20</h2>
+<div id="app">
+<header>
+<h2>ChassisCheck<span class="tag">v22</span></h2>
 <p>Generation &amp; chassis-code rarity checker. Inspired by Carspot.</p>
-<p>Unofficial, not affiliated with Carspot. AI-estimated specs; rarity scores differ.</p>
-<input id="key" type="password" placeholder="Paste your free OpenRouter key once">
-<div><button id="save" type="button">Save</button><button id="helpBtn" type="button">Need a key?</button><button id="curBtn" type="button">USD ($)</button></div>
-<select id="sel" aria-label="AI model"><option value="auto">Model: Auto (smart rotation)</option></select>
+<p class="disc">Unofficial, not affiliated with Carspot. AI-estimated specs; rarity scores differ.</p>
+</header>
+<div class="panel">
+<input id="key" type="password" placeholder="Paste free Google AI Studio key (AIza...)">
+<div class="row">
+<button id="save" type="button">Save Key</button>
+<button id="helpBtn" type="button">Need a key?</button>
+<button id="curBtn" type="button">USD ($)</button>
+</div>
+<select id="sel" aria-label="AI model">
+<option value="gemini-2.5-flash">Gemini 2.5 Flash (fast, default)</option>
+<option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (fastest)</option>
+</select>
+<p id="stat"></p>
+</div>
 <div id="helpBox">
-<ol><li>Sign up free at <a id="orLink" target="_blank" rel="noopener noreferrer">OpenRouter</a>.</li><li>Confirm email, then Menu → Keys → Create API Key.</li><li>Paste the <strong>sk-or-v1-</strong> key above and tap <strong>Save</strong>.</li></ol>
+<ol>
+<li>Open <a id="aiLink" target="_blank" rel="noopener noreferrer">Google AI Studio</a> and sign in.</li>
+<li>Tap <strong>Get API key</strong> → <strong>Create API key</strong> (free, no card needed).</li>
+<li>Copy the key starting with <strong>AIza</strong>, paste above, and tap <strong>Save Key</strong>.</li>
+</ol>
 <button id="closeHelp" type="button">Close</button>
 </div>
-<p id="stat"></p>
+<div class="panel">
 <video id="cam" autoplay playsinline muted></video>
 <img id="shotPrev" alt="Captured photo">
 <input id="galFile" type="file" accept="image/*" hidden>
-<div>
+<div class="row">
 <button id="snapBtn" type="button">Snap Photo</button>
 <label for="galFile" id="pickBtn" class="camBtn">Upload Photo</label>
 </div>
+</div>
 <canvas id="snap" hidden></canvas>
-<div id="card"><div id="top"><img id="refImg" alt="Matched car angle"><div style="flex:1"><div id="badge"></div></div><div id="pts"></div></div><div id="name"></div><div id="gen"></div><div id="det"></div></div>
+<div id="card">
+<div id="top"><img id="refImg" alt="Matched car angle"><div style="flex:1"><div id="badge"></div></div><div id="pts"></div></div>
+<div id="name"></div>
+<div id="gen"></div>
+<div id="det"></div>
+</div>
+</div>
 <script>
-const ORIGIN=["https:","","openrouter.ai"].join("/"),API=[ORIGIN,"api","v1","chat","completions"].join("/"),MODS=[ORIGIN,"api","v1","models"].join("/");
+const GEM_BASE=["https:","","https://googleapis.com","v1beta","models"].join("/");
 const WIKI=["https:","","commons.wikimedia.org","w","api.php"].join("/");
 const $=i=>document.getElementById(i),YR=new Date().getFullYear();
-$("orLink").href=ORIGIN;
-const FALLBACK=["google/gemma-4-26b-a4b-it:free","google/gemma-4-31b-it:free","openrouter/free"];
+$("aiLink").href=["https:","","https://google.com","app","apikey"].join("/");
+const MODELS=["gemini-2.5-flash","gemini-2.5-flash-lite"];
 const H=["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
-const T=[["Street",15,"#9ca3af"],["Notable",40,"#22c55e"],["Scarce",90,"#3b82f6"],["Elusive",180,"#a855f7"],["Grail",360,"#ec4899"],["Unicorn",600,"#f59e0b"]];
-let cur=localStorage.getItem("ccCurrency")||"USD",last=null,busy=false,liveModels=FALLBACK.slice();
-const cool=JSON.parse(localStorage.getItem("ccCoolV20")||"{}");
-const setCool=(m,sec)=>{cool[m]=Date.now()+sec*1000;localStorage.setItem("ccCoolV20",JSON.stringify(cool));};
-const rank=m=>/^(google|qwen|meta-llama|mistralai)\//.test(m)?0:m==="openrouter/free"?1:2;
-function fillSelect(list){
-const saved=localStorage.getItem("ccModelPick")||"auto";
-$("sel").innerHTML='<option value="auto">Model: Auto (smart rotation)</option>'+list.map(m=>'<option value="'+m+'">'+m.replace(":free","")+' (free)</option>').join("");
-$("sel").value=list.includes(saved)?saved:"auto";
-}
-$("sel").onchange=()=>localStorage.setItem("ccModelPick",$("sel").value);
-async function loadModels(){
-try{
-const c=JSON.parse(localStorage.getItem("ccModelsV20")||"null");
-if(c&&Date.now()-c.ts<3600000&&c.list.length){liveModels=c.list;fillSelect(liveModels);return;}
-const j=await (await fetch(MODS)).json();
-const ids=(j&&j.data||[]).filter(x=>x&&typeof x.id==="string"&&(x.id.endsWith(":free")||x.id==="openrouter/free")&&((x.architecture&&x.architecture.input_modalities)||[]).includes("image")).map(x=>x.id);
-ids.sort((a,b)=>rank(a)-rank(b));
-if(ids.length){if(!ids.includes("openrouter/free"))ids.push("openrouter/free");liveModels=ids.slice(0,20);localStorage.setItem("ccModelsV20",JSON.stringify({ts:Date.now(),list:liveModels}));}
-}catch{}
-fillSelect(liveModels);
-}
-loadModels();
+const T=[["Street",15,"#86efac"],["Notable",40,"#4ade80"],["Scarce",90,"#22c55e"],["Elusive",180,"#16a34a"],["Grail",360,"#a3e635"],["Unicorn",600,"#bef264"]];
+let cur=localStorage.getItem("ccCurrency")||"USD",last=null,busy=false;
+$("sel").value=MODELS.includes(localStorage.getItem("ccGemModel"))?localStorage.getItem("ccGemModel"):MODELS[0];
+$("sel").onchange=()=>localStorage.setItem("ccGemModel",$("sel").value);
 navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}}).then(s=>{$("cam").srcObject=s;}).catch(()=>{$("cam").style.display="none";$("stat").textContent="Camera blocked — use Upload Photo.";});
 const fmt=e=>cur==="USD"?"~$"+(Math.round(e*1.15/500)*500).toLocaleString():"~€"+Math.round(e).toLocaleString();
 const syncC=()=>{$("curBtn").textContent=cur==="USD"?"USD ($)":"EUR (€)";};
@@ -83,7 +102,7 @@ $("card").style.borderColor=c;$("badge").textContent=n;$("badge").style.color=c;
 $("pts").textContent=p+"\nPTS";$("pts").style.color=c;
 $("name").textContent=((car.make||"Unknown")+" "+(car.model||"car")).trim();
 $("gen").textContent=(car.generation||"?")+" • "+(car.chassisCode||"?")+" ("+s.ys+"–"+s.ye+")";
-$("det").textContent=["• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Angle: "+(car.angle||"?"),"• Model: "+model.replace(":free",""),"• Photo: "+mode+" ("+secs+"s)"+(s.lv?"\n• Low-volume (+1)":"")+(s.b?"\n• Heritage (+1)":"")].join("\n");
+$("det").textContent=["• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Angle: "+(car.angle||"?"),"• Model: "+model,"• Photo: "+mode+" ("+secs+"s)"+(s.lv?"\n• Low-volume (+1)":"")+(s.b?"\n• Heritage (+1)":"")].join("\n");
 }
 async function loadRef(car){
 const img=$("refImg");img.style.display="none";img.removeAttribute("src");
@@ -102,9 +121,9 @@ if(hit){img.src=hit.thumburl||hit.url;img.style.display="block";return;}
 syncC();$("curBtn").onclick=()=>{cur=cur==="USD"?"EUR":"USD";localStorage.setItem("ccCurrency",cur);syncC();draw();};
 const help=f=>{const o=typeof f==="boolean"?f:$("helpBox").style.display!=="block";$("helpBox").style.display=o?"block":"none";$("helpBtn").textContent=o?"Hide steps":"Need a key?";};
 $("helpBtn").onclick=()=>help();$("closeHelp").onclick=()=>help(false);
-const stat=()=>{const k=(localStorage.getItem("openrouterKey")||"").trim();$("stat").textContent=k.startsWith("sk-or-")?"Key saved • Smart model rotation ready":"No key saved — tap Need a key?";};
-$("key").value=localStorage.getItem("openrouterKey")||"";stat();
-$("save").onclick=()=>{const v=$("key").value.trim();localStorage.setItem("openrouterKey",v);stat();if(v.startsWith("sk-or-"))help(false);};
+const stat=()=>{const k=(localStorage.getItem("geminiKey")||"").trim();$("stat").textContent=k.startsWith("AIza")?"Key saved • Direct fast scan ready":"Paste a free AIza... key from Need a key?";};
+$("key").value=localStorage.getItem("geminiKey")||"";stat();
+$("save").onclick=()=>{const v=$("key").value.trim();localStorage.setItem("geminiKey",v);stat();if(v.startsWith("AIza"))help(false);};
 function processSource(src,w,h){
 const sc=Math.min(1,768/Math.max(w,h)),c=$("snap");
 c.width=Math.max(1,Math.round(w*sc));c.height=Math.max(1,Math.round(h*sc));
@@ -125,58 +144,37 @@ const lv=built<15000&&eur<50000&&i<5;if(lv)i++;
 const b=(Boolean(car.prestigeBrand)||H.includes((car.make||"").toLowerCase()))&&i>=2&&i<5;if(b)i++;
 return{t:T[i],ys,ye,ao,an,built,eur,hp,b,lv};
 }
-function pullJson(msg){
-const raw=(msg&&msg.content)||"";
-const txt=Array.isArray(raw)?raw.map(x=>x.text||"").join(" "):String(raw);
-const both=txt+"\n"+String((msg&&msg.reasoning)||"");
-const hits=both.match(/\{[\s\S]*?\}/g)||[];
-for(let i=hits.length-1;i>=0;i--){try{const obj=JSON.parse(hits[i]);if(obj&&obj.make)return obj;}catch{}}
-return null;
-}
-async function askOne(m,k,p,u){
-const ct=new AbortController(),tm=setTimeout(()=>ct.abort(),10000);
-try{
-const r=await fetch(API,{method:"POST",signal:ct.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:m,temperature:0,max_tokens:900,messages:[{role:"user",content:[{type:"text",text:p},{type:"image_url",image_url:{url:u}}]}]})});
+async function askGemini(m,k,p,dataUrl){
+const b64=dataUrl.split(",")[1]||"";
+const url=GEM_BASE+"/"+m+":generateContent?key="+encodeURIComponent(k);
+const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:p},{inlineData:{mimeType:"image/jpeg",data:b64}}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}})});
 const j=await r.json();
-if(!r.ok||j.error){
-const msg=String((j.error&&j.error.metadata&&j.error.metadata.raw)||(j.error&&j.error.message)||r.status);
-if(/unavailable|safety/i.test(msg))setCool(m,600);
-else if(r.status===429||/rate/i.test(msg))setCool(m,45);
-else if(/not a valid model/i.test(msg))setCool(m,86400);
-throw new Error(m.replace(":free","")+": "+msg.slice(0,75));
-}
-const car=pullJson(j.choices&&j.choices[0]&&j.choices[0].message);
-if(!car)throw new Error(m.replace(":free","")+": No JSON");
-return car;
-}catch(e){
-if(e.name==="AbortError")setCool(m,600);
-throw e;
-}finally{clearTimeout(tm);}
+if(!r.ok||j.error)throw new Error(m+": "+((j.error&&j.error.message)||r.status));
+const txt=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(x=>x.text||"").join("");
+const a=txt.indexOf("{"),b=txt.lastIndexOf("}");
+if(a<0||b<0)throw new Error(m+": No JSON");
+return JSON.parse(txt.slice(a,b+1));
 }
 async function identifyShot(sh){
-const k=(localStorage.getItem("openrouterKey")||"").trim();
-if(!k){help(true);busy=false;return alert("Tap Need a key? first.");}
+const k=(localStorage.getItem("geminiKey")||"").trim();
+if(!k){help(true);busy=false;return alert("Tap Need a key? to paste a free AIza... key first.");}
 const t0=performance.now();last=null;$("refImg").style.display="none";
 $("shotPrev").src=sh.url;$("shotPrev").style.display="block";
-$("card").style.display="block";$("card").style.borderColor="#2e2e3a";$("badge").textContent="CHECKING...";$("badge").style.color="#e5e7eb";
+$("card").style.display="block";$("card").style.borderColor="#166534";$("badge").textContent="CHECKING...";$("badge").style.color="#4ade80";
 $("pts").textContent=$("gen").textContent="";$("name").textContent="Photo frozen — you can put your phone down now.";
-const pick=$("sel").value,fast=localStorage.getItem("ccFastModel"),now=Date.now();
-const base=pick!=="auto"?[pick]:(fast&&liveModels.includes(fast)?[fast,...liveModels.filter(x=>x!==fast)]:liveModels);
-const ready=base.filter(m=>!(cool[m]>now)),order=(ready.length?ready:base).slice(0,6);
-const p='Identify main car by GENERATION, CHASSIS CODE, and camera angle ("front","rear","side","three-quarter"). Count units for that chassis only. Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","angle":"front","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
+const pick=$("sel").value,order=[pick,...MODELS.filter(x=>x!==pick)];
+const p='Identify main car by GENERATION, CHASSIS CODE, and camera angle ("front","rear","side","three-quarter"). Count units for that chassis only. Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Chevrolet","model":"Corvette","generation":"8th gen","chassisCode":"C8","angle":"three-quarter","yearStart":2020,"yearEnd":2026,"chassisUnitsBuilt":180000,"priceEur":75000,"horsepower":495,"prestigeBrand":false}';
 const errs=[];
-for(let i=0;i<order.length;i++){
-const m=order[i];
-$("det").textContent="Trying "+m.replace(":free","")+" ("+(i+1)+"/"+order.length+") • "+sh.mode;
+for(const m of order){
+$("det").textContent="Trying "+m+" • "+sh.mode;
 try{
-const car=await askOne(m,k,p,sh.url);
-if(pick==="auto")localStorage.setItem("ccFastModel",m);
+const car=await askGemini(m,k,p,sh.url);
 last={car,s:score(car),mode:sh.mode,secs:((performance.now()-t0)/1000).toFixed(1),model:m};
 draw();loadRef(car);busy=false;return;
-}catch(e){errs.push(e.name==="AbortError"?m.replace(":free","")+": Timed out":e.message);}
+}catch(e){errs.push(e.message);}
 }
 $("badge").textContent="FAILED";$("badge").style.color="#f87171";$("name").textContent="";
-$("det").textContent=errs.join("\n")+"\nTap Upload Photo again to try the next ready models.";
+$("det").textContent=errs.join("\n");
 busy=false;
 }
 $("snapBtn").onclick=()=>{
