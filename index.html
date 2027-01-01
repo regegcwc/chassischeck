@@ -34,6 +34,7 @@ a{color:#60a5fa;font-weight:700}#closeHelp{width:100%}
 <select id="sel" aria-label="AI model">
 <option value="auto">Model: Auto (fastest)</option>
 <option value="google/gemma-4-26b-a4b-it:free">Gemma 4 26B (free)</option>
+<option value="google/gemma-4-31b-it:free">Gemma 4 31B (free)</option>
 <option value="nvidia/nemotron-3.5-super-vl:free">Nemotron 3.5 Super VL (free)</option>
 <option value="nvidia/nemotron-3-nano-omni-30b-a3b:free">Nemotron 3 Nano Omni (free)</option>
 <option value="openrouter/free">OpenRouter Free Router</option>
@@ -53,7 +54,7 @@ const ORIGIN=["https:","","openrouter.ai"].join("/"),API=[ORIGIN,"api","v1","cha
 const WIKI=["https:","","commons.wikimedia.org","w","api.php"].join("/");
 const $=i=>document.getElementById(i),YR=new Date().getFullYear();
 $("orLink").href=ORIGIN;
-const M=["google/gemma-4-26b-a4b-it:free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3-nano-omni-30b-a3b:free","openrouter/free"];
+const M=["google/gemma-4-26b-a4b-it:free","google/gemma-4-31b-it:free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3-nano-omni-30b-a3b:free","openrouter/free"];
 const H=["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
 const T=[["Street",15,"#9ca3af"],["Notable",40,"#22c55e"],["Scarce",90,"#3b82f6"],["Elusive",180,"#a855f7"],["Grail",360,"#ec4899"],["Unicorn",600,"#f59e0b"]];
 let cur=localStorage.getItem("ccCurrency")||"USD",last=null,trk=null,fl=false,hwZ=false,z=1;
@@ -123,13 +124,25 @@ const lv=built<15000&&eur<50000&&i<5;if(lv)i++;
 const b=(Boolean(car.prestigeBrand)||H.includes((car.make||"").toLowerCase()))&&i>=2&&i<5;if(b)i++;
 return{t:T[i],ys,ye,ao,an,built,eur,hp,b,lv};
 }
+function pullJson(msg){
+const raw=(msg&&msg.content)||"";
+const txt=Array.isArray(raw)?raw.map(x=>x.text||"").join(" "):String(raw);
+const both=txt+" "+String((msg&&msg.reasoning)||"");
+const a=both.lastIndexOf("{"),b=both.indexOf("}",a);
+if(a<0||b<0)return null;
+try{const obj=JSON.parse(both.slice(a,b+1));return obj&&obj.make?obj:null;}catch{return null;}
+}
 async function ask(m,k,p,u,dl,ct){
 if(dl)await new Promise((r,j)=>{const id=setTimeout(r,dl);ct.signal.addEventListener("abort",()=>{clearTimeout(id);j(new DOMException("Aborted","AbortError"));},{once:true});});
-const r=await fetch(API,{method:"POST",signal:ct.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:m,temperature:0,max_tokens:260,messages:[{role:"user",content:[{type:"text",text:p},{type:"image_url",image_url:{url:u}}]}]})});
+for(let attempt=0;attempt<2;attempt++){
+const r=await fetch(API,{method:"POST",signal:ct.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:m,temperature:0,max_tokens:450,messages:[{role:"user",content:[{type:"text",text:p},{type:"image_url",image_url:{url:u}}]}]})});
 const j=await r.json();
-if(!r.ok||j.error){const raw=j.error&&j.error.metadata&&j.error.metadata.raw;throw new Error(m+": "+((raw?String(raw).slice(0,80):j.error&&j.error.message)||r.status));}
-const tx=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"",a=tx.indexOf("{"),b=tx.lastIndexOf("}");
-if(a<0||b<0)throw new Error(m+": No JSON");return{model:m,car:JSON.parse(tx.slice(a,b+1))};
+if(!r.ok||j.error){if(attempt===0&&r.status>=500)continue;const raw=j.error&&j.error.metadata&&j.error.metadata.raw;throw new Error(m+": "+((raw?String(raw).slice(0,80):j.error&&j.error.message)||r.status));}
+const msg=j.choices&&j.choices[0]&&j.choices[0].message;
+const car=pullJson(msg);
+if(car)return{model:m,car};
+}
+throw new Error(m+": No JSON");
 }
 $("scan").onclick=async()=>{
 const k=(localStorage.getItem("openrouterKey")||"").trim();
@@ -139,8 +152,8 @@ const pick=$("sel").value,fast=localStorage.getItem("ccFastModel"),order=pick!==
 const t0=performance.now(),sh=snap();last=null;$("refImg").style.display="none";
 $("card").style.display="block";$("card").style.borderColor="#2e2e3a";$("badge").textContent="CHECKING...";$("badge").style.color="#e5e7eb";
 $("pts").textContent=$("gen").textContent="";$("name").textContent="Shot captured — you can put your phone down now.";$("det").textContent=sh.mode;
-const p='Identify main car by GENERATION, CHASSIS CODE, and camera angle ("front","rear","side","three-quarter"). Count units for that chassis only. Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","angle":"side","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
-const cts=order.map(()=>new AbortController()),tm=setTimeout(()=>cts.forEach(c=>c.abort()),15000);
+const p='Identify main car by GENERATION, CHASSIS CODE, and camera angle ("front","rear","side","three-quarter"). Count units for that chassis only. Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","angle":"front","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
+const cts=order.map(()=>new AbortController()),tm=setTimeout(()=>cts.forEach(c=>c.abort()),18000);
 try{const w=await Promise.any(order.map((m,i)=>ask(m,k,p,sh.url,i*350,cts[i])));cts.forEach(c=>c.abort());if(pick==="auto")localStorage.setItem("ccFastModel",w.model);last={car:w.car,s:score(w.car),mode:sh.mode,secs:((performance.now()-t0)/1000).toFixed(1),model:w.model};draw();loadRef(w.car);}
 catch(e){$("badge").textContent="FAILED";$("badge").style.color="#f87171";$("name").textContent="";$("det").textContent=(e.errors||[e]).map(x=>x.name==="AbortError"?"Timed out":x.message).join("\n");}
 finally{clearTimeout(tm);}
