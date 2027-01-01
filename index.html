@@ -7,17 +7,14 @@
 <style>
 body{font-family:system-ui,sans-serif;background:#0b0b0e;color:#fff;margin:0;padding:12px;text-align:center}
 h2{margin:0 0 4px}p{font-size:12px;color:#9ca3af;margin:0 auto 6px;max-width:390px}
-#vw{max-width:420px;margin:0 auto;overflow:hidden;border-radius:12px;background:#000}
-video{width:100%;display:block;transform-origin:center}
-button,input,select{font-size:15px;padding:10px 12px;border-radius:10px;border:0;margin:4px 2px}
-button{background:#2563eb;color:#fff;font-weight:700}
-#helpBtn,#curBtn,#closeHelp,#torch,select{background:#374151;color:#fff}
-#torch.on{background:#eab308;color:#111}
-input,select{width:92%;max-width:390px;box-sizing:border-box}
-#zbar{display:flex;align-items:center;gap:8px;max-width:390px;margin:6px auto;font-size:13px}
-#zoom{flex:1;margin:0;padding:0;accent-color:#2563eb}
+button,input,select,.camBtn{font-size:15px;padding:11px 14px;border-radius:10px;border:0;margin:4px 2px;display:inline-block;box-sizing:border-box}
+button,.camBtn{background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
+#helpBtn,#curBtn,#closeHelp,#pickBtn,select{background:#374151;color:#fff}
+#key,select{width:92%;max-width:390px}
 #helpBox,#card{margin:10px auto;max-width:420px;padding:12px;border-radius:12px;background:#18181f;border:2px solid #2e2e3a;display:none;text-align:left;font-size:14px;line-height:1.45}
 a{color:#60a5fa;font-weight:700}#closeHelp{width:100%}
+#shotBox{display:none;margin:8px auto;max-width:420px}
+#shotPrev{width:100%;max-height:220px;object-fit:cover;border-radius:12px;background:#000;display:block}
 #top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #refImg{width:104px;height:74px;object-fit:cover;border-radius:8px;background:#111;display:none;flex-shrink:0}
 #badge{font-size:24px;font-weight:900}#pts{font-size:14px;font-weight:800;text-align:right;white-space:pre-line}
@@ -44,10 +41,14 @@ a{color:#60a5fa;font-weight:700}#closeHelp{width:100%}
 <button id="closeHelp" type="button">Close</button>
 </div>
 <p id="stat"></p>
-<div id="vw"><video id="cam" autoplay playsinline muted></video></div>
-<div id="zbar"><span>Zoom</span><input id="zoom" type="range" min="1" max="4" step="0.1" value="1"><span id="zv">1.0x</span></div>
+<input id="camFile" type="file" accept="image/*" capture="environment" hidden>
+<input id="galFile" type="file" accept="image/*" hidden>
+<div>
+<label for="camFile" class="camBtn">Take Photo &amp; Identify</label>
+<label for="galFile" id="pickBtn" class="camBtn">Upload Photo</label>
+</div>
+<div id="shotBox"><img id="shotPrev" alt="Your captured photo"></div>
 <canvas id="snap" hidden></canvas>
-<div><button id="torch" type="button">Flash: OFF</button><button id="scan" type="button">Identify Car</button></div>
 <div id="card"><div id="top"><img id="refImg" alt="Matched car angle"><div style="flex:1"><div id="badge"></div></div><div id="pts"></div></div><div id="name"></div><div id="gen"></div><div id="det"></div></div>
 <script>
 const ORIGIN=["https:","","openrouter.ai"].join("/"),API=[ORIGIN,"api","v1","chat","completions"].join("/");
@@ -57,7 +58,7 @@ $("orLink").href=ORIGIN;
 const M=["google/gemma-4-26b-a4b-it:free","google/gemma-4-31b-it:free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3-nano-omni-30b-a3b:free","openrouter/free"];
 const H=["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
 const T=[["Street",15,"#9ca3af"],["Notable",40,"#22c55e"],["Scarce",90,"#3b82f6"],["Elusive",180,"#a855f7"],["Grail",360,"#ec4899"],["Unicorn",600,"#f59e0b"]];
-let cur=localStorage.getItem("ccCurrency")||"USD",last=null,trk=null,fl=false,hwZ=false,z=1,busy=false;
+let cur=localStorage.getItem("ccCurrency")||"USD",last=null,busy=false;
 const cool=JSON.parse(localStorage.getItem("ccCool")||"{}");
 const setCool=(m,sec)=>{cool[m]=Date.now()+sec*1000;localStorage.setItem("ccCool",JSON.stringify(cool));};
 $("sel").value=localStorage.getItem("ccModelPick")||"auto";
@@ -70,7 +71,7 @@ $("card").style.borderColor=c;$("badge").textContent=n;$("badge").style.color=c;
 $("pts").textContent=p+"\nPTS";$("pts").style.color=c;
 $("name").textContent=((car.make||"Unknown")+" "+(car.model||"car")).trim();
 $("gen").textContent=(car.generation||"?")+" • "+(car.chassisCode||"?")+" ("+s.ys+"–"+s.ye+")";
-$("det").textContent=["• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Angle: "+(car.angle||"?"),"• Model: "+model.replace(":free",""),"• Shot: "+mode+" "+z.toFixed(1)+"x ("+secs+"s)"+(s.lv?"\n• Low-volume (+1)":"")+(s.b?"\n• Heritage (+1)":"")].join("\n");
+$("det").textContent=["• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Angle: "+(car.angle||"?"),"• Model: "+model.replace(":free",""),"• Photo: "+mode+" ("+secs+"s)"+(s.lv?"\n• Low-volume (+1)":"")+(s.b?"\n• Heritage (+1)":"")].join("\n");
 }
 async function loadRef(car){
 const img=$("refImg");img.style.display="none";img.removeAttribute("src");
@@ -89,31 +90,26 @@ if(hit){img.src=hit.thumburl||hit.url;img.style.display="block";return;}
 syncC();$("curBtn").onclick=()=>{cur=cur==="USD"?"EUR":"USD";localStorage.setItem("ccCurrency",cur);syncC();draw();};
 const help=f=>{const o=typeof f==="boolean"?f:$("helpBox").style.display!=="block";$("helpBox").style.display=o?"block":"none";$("helpBtn").textContent=o?"Hide steps":"Need a key?";};
 $("helpBtn").onclick=()=>help();$("closeHelp").onclick=()=>help(false);
-const stat=()=>{const k=(localStorage.getItem("openrouterKey")||"").trim();$("stat").textContent=k.startsWith("sk-or-")?"Key saved • 1-request mode saves your free quota":"No key saved — tap Need a key?";};
+const stat=()=>{const k=(localStorage.getItem("openrouterKey")||"").trim();$("stat").textContent=k.startsWith("sk-or-")?"Key saved • Uses your real Camera app (zoom + flash work natively)":"No key saved — tap Need a key?";};
 $("key").value=localStorage.getItem("openrouterKey")||"";stat();
 $("save").onclick=()=>{const v=$("key").value.trim();localStorage.setItem("openrouterKey",v);stat();if(v.startsWith("sk-or-"))help(false);};
-navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}}).then(s=>{
-$("cam").srcObject=s;trk=s.getVideoTracks()[0]||null;const caps=trk&&trk.getCapabilities?trk.getCapabilities():{};
-if(caps.zoom){hwZ=true;$("zoom").min=caps.zoom.min;$("zoom").max=Math.min(6,caps.zoom.max);$("zoom").step=caps.zoom.step||.1;}
-}).catch(()=>{$("stat").textContent="Allow camera access.";});
-$("zoom").oninput=async()=>{
-z=+$("zoom").value||1;$("zv").textContent=z.toFixed(1)+"x";
-if(hwZ&&trk){try{await trk.applyConstraints({advanced:[{zoom:z}]});$("cam").style.transform="none";return;}catch{hwZ=false;}}
-$("cam").style.transform="scale("+z+")";
-};
-$("torch").onclick=async()=>{
-fl=!fl;
-try{if(!trk)throw 0;await trk.applyConstraints({advanced:[{torch:fl}]});$("torch").textContent=fl?"Flash: ON":"Flash: OFF";$("torch").classList.toggle("on",fl);}
-catch{fl=false;$("torch").textContent="Flash: N/A";$("torch").classList.remove("on");$("stat").textContent="Browser blocks LED flash — turn on phone flashlight from Quick Settings.";}
-};
-function snap(){
-const v=$("cam"),c=$("snap"),vw=v.videoWidth,vh=v.videoHeight,dz=hwZ?1:z;
-const sw=Math.round(vw/dz),sh=Math.round(vh*.7/dz),sx=Math.round((vw-sw)/2),sy=Math.round((vh-sh)/2),sc=Math.min(1,640/sw);
-c.width=Math.round(sw*sc);c.height=Math.round(sh*sc);const x=c.getContext("2d");x.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
-const d=x.getImageData(0,0,c.width,c.height).data;let sum=0,n=0;for(let i=0;i<d.length;i+=40){sum+=.299*d[i]+.587*d[i+1]+.114*d[i+2];n++;}
+function prepPhoto(file){
+return new Promise((res,rej)=>{
+const objUrl=URL.createObjectURL(file),im=new Image();
+im.onload=()=>{
+const sc=Math.min(1,768/Math.max(im.width,im.height)),c=$("snap");
+c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));
+const x=c.getContext("2d");x.drawImage(im,0,0,c.width,c.height);
+const d=x.getImageData(0,0,c.width,c.height).data;let sum=0,n=0;
+for(let i=0;i<d.length;i+=40){sum+=.299*d[i]+.587*d[i+1]+.114*d[i+2];n++;}
 const avg=n?sum/n:128;let mode="Normal";
-if(avg<85){const b=avg<40?2.4:1.75;x.filter="brightness("+b+") contrast(1.3) saturate(1.15)";x.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);x.filter="none";mode="Night x"+b;}
-return{url:c.toDataURL("image/jpeg",.68),mode};
+if(avg<85){const b=avg<40?2.3:1.7;x.filter="brightness("+b+") contrast(1.25) saturate(1.12)";x.drawImage(im,0,0,c.width,c.height);x.filter="none";mode="Night x"+b;}
+URL.revokeObjectURL(objUrl);
+res({url:c.toDataURL("image/jpeg",.75),mode});
+};
+im.onerror=()=>{URL.revokeObjectURL(objUrl);rej(new Error("Could not read photo"));};
+im.src=objUrl;
+});
 }
 function score(car){
 const built=+car.chassisUnitsBuilt||999999,eur=+car.priceEur||0,hp=+car.horsepower||0,ys=+car.yearStart||YR,ye=+car.yearEnd||ys,ao=Math.max(0,YR-ys),an=Math.max(0,YR-ye);
@@ -131,7 +127,7 @@ if(a<0||b<0)return null;
 try{const obj=JSON.parse(both.slice(a,b+1));return obj&&obj.make?obj:null;}catch{return null;}
 }
 async function askOne(m,k,p,u){
-const ct=new AbortController(),tm=setTimeout(()=>ct.abort(),10000);
+const ct=new AbortController(),tm=setTimeout(()=>ct.abort(),12000);
 try{
 const r=await fetch(API,{method:"POST",signal:ct.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:m,temperature:0,max_tokens:450,messages:[{role:"user",content:[{type:"text",text:p},{type:"image_url",image_url:{url:u}}]}]})});
 const j=await r.json();
@@ -145,19 +141,20 @@ if(!car)throw new Error(m.replace(":free","")+": No JSON");
 return car;
 }finally{clearTimeout(tm);}
 }
-$("scan").onclick=async()=>{
-if(busy)return;
+async function handleFile(ev){
+const file=ev.target.files&&ev.target.files[0];ev.target.value="";
+if(!file||busy)return;
 const k=(localStorage.getItem("openrouterKey")||"").trim();
 if(!k){help(true);return alert("Tap Need a key? first.");}
-if(!$("cam").videoWidth)return alert("Wait for camera.");
-busy=true;$("scan").disabled=true;
+busy=true;const t0=performance.now();last=null;$("refImg").style.display="none";
+$("card").style.display="block";$("card").style.borderColor="#2e2e3a";$("badge").textContent="CHECKING...";$("badge").style.color="#e5e7eb";
+$("pts").textContent=$("gen").textContent="";$("name").textContent="Photo saved — you can put your phone down now.";
+let sh;
+try{sh=await prepPhoto(file);$("shotPrev").src=sh.url;$("shotBox").style.display="block";}
+catch(e){$("badge").textContent="FAILED";$("det").textContent=e.message;busy=false;return;}
 const pick=$("sel").value,fast=localStorage.getItem("ccFastModel"),now=Date.now();
 const base=pick!=="auto"?[pick]:(fast?[fast,...M.filter(x=>x!==fast)]:M);
-const ready=base.filter(m=>!(cool[m]>now));
-const order=ready.length?ready:base;
-const t0=performance.now(),sh=snap();last=null;$("refImg").style.display="none";
-$("card").style.display="block";$("card").style.borderColor="#2e2e3a";$("badge").textContent="CHECKING...";$("badge").style.color="#e5e7eb";
-$("pts").textContent=$("gen").textContent="";$("name").textContent="Shot captured — you can put your phone down now.";
+const ready=base.filter(m=>!(cool[m]>now)),order=ready.length?ready:base;
 const p='Identify main car by GENERATION, CHASSIS CODE, and camera angle ("front","rear","side","three-quarter"). Count units for that chassis only. Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","angle":"front","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
 const errs=[];
 for(let i=0;i<order.length;i++){
@@ -167,13 +164,15 @@ try{
 const car=await askOne(m,k,p,sh.url);
 if(pick==="auto")localStorage.setItem("ccFastModel",m);
 last={car,s:score(car),mode:sh.mode,secs:((performance.now()-t0)/1000).toFixed(1),model:m};
-draw();loadRef(car);busy=false;$("scan").disabled=false;return;
+draw();loadRef(car);busy=false;return;
 }catch(e){errs.push(e.name==="AbortError"?m.replace(":free","")+": Timed out":e.message);}
 }
 $("badge").textContent="FAILED";$("badge").style.color="#f87171";$("name").textContent="";
 $("det").textContent=errs.join("\n")+"\nWait ~60s if all free models hit limits.";
-busy=false;$("scan").disabled=false;
-};
+busy=false;
+}
+$("camFile").onchange=handleFile;
+$("galFile").onchange=handleFile;
 </script>
 </body>
 </html>
