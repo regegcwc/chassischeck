@@ -18,7 +18,8 @@ input,select{width:92%;max-width:390px;box-sizing:border-box}
 #zoom{flex:1;margin:0;padding:0;accent-color:#2563eb}
 #helpBox,#card{margin:10px auto;max-width:420px;padding:12px;border-radius:12px;background:#18181f;border:2px solid #2e2e3a;display:none;text-align:left;font-size:14px;line-height:1.45}
 a{color:#60a5fa;font-weight:700}#closeHelp{width:100%}
-#top{display:flex;justify-content:space-between;align-items:center}
+#top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#refImg{width:104px;height:74px;object-fit:cover;border-radius:8px;background:#111;display:none;flex-shrink:0}
 #badge{font-size:24px;font-weight:900}#pts{font-size:14px;font-weight:800;text-align:right;white-space:pre-line}
 #name{font-size:17px;font-weight:700;margin-top:6px}#gen{font-size:13px;color:#93c5fd;margin-bottom:6px}
 #det{color:#d1d5db;white-space:pre-line}
@@ -46,9 +47,11 @@ a{color:#60a5fa;font-weight:700}#closeHelp{width:100%}
 <div id="zbar"><span>Zoom</span><input id="zoom" type="range" min="1" max="4" step="0.1" value="1"><span id="zv">1.0x</span></div>
 <canvas id="snap" hidden></canvas>
 <div><button id="torch" type="button">Flash: OFF</button><button id="scan" type="button">Identify Car</button></div>
-<div id="card"><div id="top"><div id="badge"></div><div id="pts"></div></div><div id="name"></div><div id="gen"></div><div id="det"></div></div>
+<div id="card"><div id="top"><img id="refImg" alt="Matched car angle"><div style="flex:1"><div id="badge"></div></div><div id="pts"></div></div><div id="name"></div><div id="gen"></div><div id="det"></div></div>
 <script>
-const ORIGIN=["https:","","openrouter.ai"].join("/"),API=[ORIGIN,"api","v1","chat","completions"].join("/"),$=i=>document.getElementById(i),YR=new Date().getFullYear();
+const ORIGIN=["https:","","openrouter.ai"].join("/"),API=[ORIGIN,"api","v1","chat","completions"].join("/");
+const WIKI=["https:","","commons.wikimedia.org","w","api.php"].join("/");
+const $=i=>document.getElementById(i),YR=new Date().getFullYear();
 $("orLink").href=ORIGIN;
 const M=["google/gemma-4-26b-a4b-it:free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3-nano-omni-30b-a3b:free","openrouter/free"];
 const H=["bugatti","pagani","koenigsegg","rimac","ferrari","lamborghini","mclaren","rolls-royce","aston martin","bentley","lotus","porsche","maserati","alfa romeo","alpine"];
@@ -64,7 +67,25 @@ $("card").style.borderColor=c;$("badge").textContent=n;$("badge").style.color=c;
 $("pts").textContent=p+"\nPTS";$("pts").style.color=c;
 $("name").textContent=((car.make||"Unknown")+" "+(car.model||"car")).trim();
 $("gen").textContent=(car.generation||"?")+" • "+(car.chassisCode||"?")+" ("+s.ys+"–"+s.ye+")";
-$("det").textContent=["• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Model: "+model.replace(":free",""),"• Shot: "+mode+" "+z.toFixed(1)+"x ("+secs+"s)"+(s.lv?"\n• Low-volume (+1)":"")+(s.b?"\n• Heritage (+1)":"")].join("\n");
+$("det").textContent=["• Built: ~"+s.built.toLocaleString(),"• Price: "+fmt(s.eur),"• Power: ~"+s.hp+" hp","• Age: "+s.an+"–"+s.ao+" yrs","• Angle: "+(car.angle||"?"),"• Model: "+model.replace(":free",""),"• Shot: "+mode+" "+z.toFixed(1)+"x ("+secs+"s)"+(s.lv?"\n• Low-volume (+1)":"")+(s.b?"\n• Heritage (+1)":"")].join("\n");
+}
+async function loadRef(car){
+const img=$("refImg");img.style.display="none";img.removeAttribute("src");
+const ang=(car.angle||"").replace(/[^a-z-]/gi," ").trim();
+const qs=[
+[car.make,car.model,car.chassisCode,ang].filter(Boolean).join(" "),
+[car.make,car.model,ang].filter(Boolean).join(" "),
+[car.make,car.model].filter(Boolean).join(" ")
+];
+for(const q of qs){
+try{
+const u=WIKI+"?action=query&generator=search&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url|mime&iiurlwidth=320&format=json&origin=*&gsrsearch="+encodeURIComponent(q+" filetype:bitmap");
+const j=await (await fetch(u)).json();
+const pages=Object.values((j&&j.query&&j.query.pages)||{});
+const hit=pages.map(p=>p.imageinfo&&p.imageinfo[0]).find(x=>x&&/^image\/(jpeg|png|webp)$/.test(x.mime)&&(x.thumburl||x.url));
+if(hit){img.src=hit.thumburl||hit.url;img.style.display="block";return;}
+}catch{}
+}
 }
 syncC();$("curBtn").onclick=()=>{cur=cur==="USD"?"EUR":"USD";localStorage.setItem("ccCurrency",cur);syncC();draw();};
 const help=f=>{const o=typeof f==="boolean"?f:$("helpBox").style.display!=="block";$("helpBox").style.display=o?"block":"none";$("helpBtn").textContent=o?"Hide steps":"Need a key?";};
@@ -115,12 +136,12 @@ const k=(localStorage.getItem("openrouterKey")||"").trim();
 if(!k){help(true);return alert("Tap Need a key? first.");}
 if(!$("cam").videoWidth)return alert("Wait for camera.");
 const pick=$("sel").value,fast=localStorage.getItem("ccFastModel"),order=pick!=="auto"?[pick]:(fast?[fast,...M.filter(x=>x!==fast)]:M);
-const t0=performance.now(),sh=snap();last=null;
+const t0=performance.now(),sh=snap();last=null;$("refImg").style.display="none";
 $("card").style.display="block";$("card").style.borderColor="#2e2e3a";$("badge").textContent="CHECKING...";$("badge").style.color="#e5e7eb";
 $("pts").textContent=$("gen").textContent="";$("name").textContent="Shot captured — you can put your phone down now.";$("det").textContent=sh.mode;
-const p='Identify main car by GENERATION and CHASSIS CODE (count units for that chassis only). Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
+const p='Identify main car by GENERATION, CHASSIS CODE, and camera angle ("front","rear","side","three-quarter"). Count units for that chassis only. Side cues: roofline, C-pillar, handles, vents, wheels. JSON ONLY: {"make":"Toyota","model":"Prius","generation":"3rd gen","chassisCode":"XW30","angle":"side","yearStart":2010,"yearEnd":2015,"chassisUnitsBuilt":1600000,"priceEur":26000,"horsepower":134,"prestigeBrand":false}';
 const cts=order.map(()=>new AbortController()),tm=setTimeout(()=>cts.forEach(c=>c.abort()),15000);
-try{const w=await Promise.any(order.map((m,i)=>ask(m,k,p,sh.url,i*350,cts[i])));cts.forEach(c=>c.abort());if(pick==="auto")localStorage.setItem("ccFastModel",w.model);last={car:w.car,s:score(w.car),mode:sh.mode,secs:((performance.now()-t0)/1000).toFixed(1),model:w.model};draw();}
+try{const w=await Promise.any(order.map((m,i)=>ask(m,k,p,sh.url,i*350,cts[i])));cts.forEach(c=>c.abort());if(pick==="auto")localStorage.setItem("ccFastModel",w.model);last={car:w.car,s:score(w.car),mode:sh.mode,secs:((performance.now()-t0)/1000).toFixed(1),model:w.model};draw();loadRef(w.car);}
 catch(e){$("badge").textContent="FAILED";$("badge").style.color="#f87171";$("name").textContent="";$("det").textContent=(e.errors||[e]).map(x=>x.name==="AbortError"?"Timed out":x.message).join("\n");}
 finally{clearTimeout(tm);}
 };
